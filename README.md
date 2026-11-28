@@ -1,130 +1,142 @@
 # OpenProxyman
 
-开源 Proxyman 风格的 HTTP/HTTPS 抓包调试工具,Windows 原生实现(Electron + React + Node 引擎)。
+**English** | [简体中文](README.zh-CN.md)
 
-全部功能免费开放，无付费墙、订阅、试用期或许可证激活要求。
+An open-source, Proxyman-style HTTP/HTTPS debugging proxy for Windows, built with Electron, React, and a Node.js proxy engine.
+
+All features are free to use, with no paywalls, subscriptions, trial periods, or license activation.
 
 ![platform](https://img.shields.io/badge/platform-Windows%2010%2B-blue)
 ![license](https://img.shields.io/badge/license-MIT-green)
 
-## 功能
+## Features
 
-- HTTP/1.x 明文代理(绝对 URI)与 CONNECT 隧道抓包。
-- HTTPS MITM:自签根 CA + SNI 嗅探 + 按域动态签发证书;SSL Proxying 规则控制解密范围,未匹配规则的隧道直通。
-- WebSocket 拦截与逐帧视图(明文 `ws://` 绝对 URI 与隧道内 `wss://` 升级)。
-- Map Local / Map Remote、Block/Allow、No Caching。
-- 断点(请求 / 响应暂停与改写)、脚本(`onBeforeRequest` / `onBeforeResponse`)。
-- DNS Override、Network Conditions(按主机延迟、限速、抖动等)、反向代理、外部上游代理(HTTP / HTTPS / SOCKS5)。
-- 客户端进程归因:Client 列显示发起连接的本机进程。
-- 系统代理接管与还原;根证书经 `certutil` 安装到当前用户 Root 存储,无需管理员权限。
-- 流量表全列、筛选标签、Apps / Domains 侧栏。
-- 详情面板:Headers、Query、Body(Raw / Pretty JSON)、连接日志。
-- HAR 导入导出、会话保存 / 打开、CSV 导出、响应 Diff、Compose / Repeat、复制 cURL。
-- 高亮 / 注释 / 置顶 / 收藏标记。
+- HTTP/1.x proxying with absolute request URIs and CONNECT tunnels.
+- HTTPS interception with a local root CA, SNI detection, and dynamically issued host certificates. SSL Proxying rules control decryption; unmatched tunnels pass through.
+- WebSocket interception and frame inspection for `ws://` requests and `wss://` upgrades inside tunnels.
+- Map Local, Map Remote, Block/Allow, and No Caching.
+- Request/response breakpoints and scripting with `onBeforeRequest` / `onBeforeResponse` hooks.
+- DNS Override, Network Conditions (latency, bandwidth limits, and jitter), reverse proxies, and HTTP/HTTPS/SOCKS5 upstream proxies.
+- Local process attribution in the Client column.
+- System proxy setup and restoration. Root certificates are installed in the current user's Root store through `certutil`, without administrator privileges.
+- A configurable traffic table, filter tabs, and Apps / Domains sidebar views.
+- Request/response details including headers, query parameters, raw or formatted JSON bodies, and connection logs.
+- HAR import/export, session saving/opening, CSV export, response diffs, Compose / Repeat, and Copy as cURL.
+- Highlights, comments, pinned requests, and saved requests.
 
-## 构建 / 运行
+## Build and run
 
-要求:Windows 10+,Node.js 20+(开发环境为 Node 24),Python 3.8+(仅回环测试,只用标准库)。
+Requirements: Windows 10 or later, Node.js 24 (matching CI), and Python 3.8 or later for the optional loopback tests, which use only the standard library.
 
-```bash
+```powershell
 npm install
-npm run dev            # 开发模式(Electron + Vite)
-npm run build          # 生产构建,输出到 out/
-npm run typecheck      # TypeScript 双工程检查
-npm run dist           # electron-vite build + electron-builder,产出 dist/ 下 NSIS 安装包与便携版
+npm run dev            # Development mode with Electron and Vite
+npm run build          # Production build in out/
+npm start              # Run the production build
+npm run typecheck      # Check the main/preload and renderer TypeScript projects
+npm run dist           # Build NSIS and portable Windows packages in dist/
 
-python Scripts/test_loopback.py --full --proxy http://127.0.0.1:9090
+py Scripts/test_loopback.py --full --proxy http://127.0.0.1:9090
 ```
 
-## 测试与性能
+## Tests and performance
 
-`npm test` 经 pretest 钩子先自动构建(`npm run build`),再依次跑单元测试与引擎级 E2E:
+`npm test` first builds the app through the `pretest` hook, then runs unit tests and the automatically discovered E2E suites.
 
-| 命令 | 内容 |
+| Command | Purpose |
 | --- | --- |
-| `npm run test:unit` | vitest 单元测试(`tests/unit/`,直接加载 `src/` TS 源码,实际用例数以输出为准) |
-| `npm run test:coverage` | vitest + v8 覆盖率报告 |
-| `npm run test:e2e` | `Scripts/run_all_tests.mjs` 聚合 runner:顺序运行 `Scripts/test_*.mjs` 所有套件(进程内驱动构建产物 `out/main/engine.js`,自带 HTTP/HTTPS/WS/h2 夹具与随机端口,无需启动 App) |
-| `npm run test:perf` | 性能金丝雀 quick 档:`perf_soak --quick`(1500 事务灌注 + 内存检查点)→ `perf_backpressure --quick`(8/4 MiB 慢客户端)→ `perf_throughput --quick`(400 请求吞吐基线) |
-| `npm run test:perf:ui` | 隔离 Electron 组件回归：大 JSON 节点上限、Blob URL 回收、细粒度订阅、详情单请求与节流、16 个规则编辑器挂载；不读取实际用户配置，不接管系统代理 |
-| `npm run test:perf:full` | 性能金丝雀完整档(8000 事务灌注 / 50 MiB 慢客户端 / 2000+200 请求吞吐基线) |
-| `npm run test:loopback` | 回环回归(需先启动 App 监听 9090,见下) |
+| `npm run test:unit` | Vitest tests in `tests/unit/`, loading TypeScript source directly. The output reports the current test count. |
+| `npm run test:network` | An independent TCP loopback probe followed by the network regression tests. Add `-- --check` to run the probe alone. |
+| `npm run test:coverage` | Vitest with V8 coverage reporting. |
+| `npm run test:e2e` | Runs all `Scripts/test_*.mjs` suites sequentially through `Scripts/run_all_tests.mjs`, including engine network fixtures and isolated Electron UI checks. No manually started app is required. |
+| `npm run test:perf` | Quick performance checks: 1,500-transaction soak with memory checkpoints, 8/4 MiB slow-client backpressure tests, and a 400-request throughput run. |
+| `npm run test:perf:ui` | Isolated Electron component regression checks for large JSON limits, Blob URL cleanup, subscriptions, detail fetching/throttling, and mounting 16 rule editors. Uses an isolated profile and leaves the system proxy untouched. |
+| `npm run test:perf:full` | Full performance checks: 8,000 transactions, a 50 MiB slow-client test, and 2,000 + 200 requests for throughput. |
+| `npm run test:loopback` | Loopback tests through a running app listening on port 9090; see below. |
 
-E2E runner 自动发现 `Scripts/test_*.mjs`，汇总各套件断言和耗时；单套件也可独立执行，例如 `node Scripts/test_mitm_ws.mjs`。
+The E2E runner discovers `Scripts/test_*.mjs` and summarizes assertions and timings. Individual suites can also run directly, for example `node Scripts/test_mitm_ws.mjs`.
 
-CI 建议:`npm test`(构建 + 单元 + 自动发现的 E2E 套件)加 `npm run test:perf`(quick 档金丝雀)。性能脚本定位是**防回归金丝雀而非严格基准**:判据刻意宽松(内存灌注取「相邻检查点 RSS 增长 <30% 或 <150 MiB」的宽者;慢客户端 RSS 峰值增量 <250 MiB),吞吐脚本默认不设阈值、可选 `--threshold-min-rps <n>` 开启门限,避免在 GC 与机器负载噪声上抖动。
+For additional CI coverage, combine `npm test` with the quick `npm run test:perf` checks. These performance scripts are **regression checks rather than rigorous benchmarks**. Their limits allow for GC and machine-load variation: soak checks accept adjacent RSS growth below 30% or 150 MiB, whichever is larger; slow-client tests allow peak RSS growth below 250 MiB. Throughput has no default threshold; use `--threshold-min-rps <n>` to enforce one.
 
-### 回环测试(需运行中的 App)
+### Loopback tests with a running app
 
-`npm run test:loopback` 等价于 `python Scripts/test_loopback.py`(基础组)。脚本自带本地夹具 HTTP 服务(默认 `127.0.0.1:18080`),全部用例经代理回环验证:
+`npm run test:loopback` runs the basic suite using `py Scripts/test_loopback.py`. The script starts its own fixture HTTP server, by default at `127.0.0.1:18080`, and sends requests through the proxy.
 
-```bash
-python Scripts/test_loopback.py                    # 基础组(经代理的 5 个用例)
-python Scripts/test_loopback.py --full             # 基础组 + 20 线程并发 + 直连对照
-python Scripts/test_loopback.py --concurrency      # 仅追加并发组
-python Scripts/test_loopback.py --direct           # 仅追加直连对照
-python Scripts/test_loopback.py --fixture-port 18080 --proxy http://127.0.0.1:9090
+```powershell
+py Scripts/test_loopback.py                    # Five basic proxy tests
+py Scripts/test_loopback.py --full             # Basic tests + 20-thread concurrency + direct control
+py Scripts/test_loopback.py --concurrency      # Add concurrency tests
+py Scripts/test_loopback.py --direct           # Add a direct-connection control
+py Scripts/test_loopback.py --fixture-port 18080 --proxy http://127.0.0.1:9090
 ```
 
-全过退出码 0,任一失败退出码 1;连接代理失败时会提示先启动引擎监听。
+The script exits with code 0 when all tests pass and code 1 if any fail. If it cannot connect to the proxy, it asks you to start the app's listener first.
 
-自动化冒烟:设 `OPENPROXYMAN_AUTOSTART=1 OPENPROXYMAN_NO_SYSTEM_PROXY=1 npx electron .` 可启动 App 自动监听但不接管系统代理。
+For an automated smoke run, build the app first, then use an isolated profile in PowerShell to start its listener without taking over the system proxy:
 
-## 使用说明
-
-- 首次解密 HTTPS:菜单「Certificate → Install Certificate」安装并信任自签 CA(certutil 写入当前用户 Root 存储,无需管理员)。SSL Proxying 默认解密所有域名，无需逐个点击启用；已有配置首次升级时也会启用通配，之后手动关闭或调整的设置会保留。SSL Proxying 列表中的排除规则仍然生效。
-- 默认监听 `127.0.0.1:9090`。
-- 启动监听时默认接管系统代理(可在 Settings 关闭「自动接管」);停止监听或退出应用时自动还原,浏览器与多数客户端无需手动配置代理。
-- 明文 HTTP 以绝对 URI 形式转发,兼容各类 HTTP 客户端;回环自测见上方 `Scripts/test_loopback.py`。
-
-## 架构
-
+```powershell
+$env:OPENPROXYMAN_AUTOSTART = '1'
+$env:OPENPROXYMAN_NO_SYSTEM_PROXY = '1'
+$profilePath = Join-Path $env:TEMP ('openproxyman-smoke-' + [guid]::NewGuid())
+npx electron . --user-data-dir $profilePath
 ```
+
+## Usage
+
+- To decrypt HTTPS traffic, install and trust the local root CA through **Certificate → Install Certificate**. `certutil` installs it in the current user's Root store without administrator privileges. SSL Proxying enables all domains by default. Existing configurations receive this wildcard setting on their first migration; later manual changes are preserved. Exclusion rules continue to apply.
+- The default listener is `127.0.0.1:9090`.
+- Local capture and export require no account.
+- Starting the listener takes over the system proxy by default; this can be disabled in Settings. Stopping the listener or quitting restores the proxy settings. Browsers and most clients need no manual proxy configuration.
+- Plain HTTP requests use absolute URIs. The loopback script above exercises this proxy path.
+
+## Architecture
+
+```text
 src/
-  main/      # Electron 主进程:窗口与菜单、IPC、系统代理接管/还原、证书(certutil)、进程扫描、引擎宿主
-  engine/    # 代理引擎(utilityProcess 子进程):代理服务器、HTTP 中继、MITM 证书、规则引擎、捕获存储
-  preload/   # contextBridge:renderer 可用的受控 IPC API
-  renderer/  # React UI:流量表、侧栏、筛选、详情、工具栏与状态栏
-  shared/    # 三方共享协议类型(Transaction / Rules / EngineStatus / 命令与事件)
-Scripts/     # 回环回归脚本(自带夹具 HTTP 服务)
+  main/      # Electron windows, IPC, system proxy, certificates, process lookup, engine host
+  engine/    # utilityProcess proxy engine: servers, HTTP relay, MITM, rules, capture storage
+  preload/   # Controlled renderer IPC API exposed through contextBridge
+  renderer/  # React traffic table, sidebar, filters, details, toolbar, and status bar
+  shared/    # Shared Transaction / Rules / EngineStatus types, commands, and events
+Scripts/     # Automation bridges, tests, performance checks, and build helpers
 ```
 
-数据流:`renderer ←(IPC,经 preload contextBridge)→ main(EngineHost)←(utilityProcess MessagePort)→ engine(ProxyServer)`。引擎把流量行(`engine:rows`)、状态(`engine:status`)、断点待决等事件推给 main,main 转发给 renderer;详情查询、规则下发、断点处置等命令沿相反方向传递。
+Data flow: `renderer ↔ preload contextBridge / IPC ↔ main (EngineHost) ↔ utilityProcess MessagePort ↔ engine (ProxyServer)`. The engine sends traffic rows (`engine:rows`), status (`engine:status`), and pending breakpoints to the main process, which forwards them to the renderer. Detail queries, rule updates, and breakpoint actions travel in the opposite direction.
 
-引擎要点:明文 HTTP 走绝对 URI;CONNECT 先应答 `200 Connection Established` 并建立隧道,命中 SSL Proxying 规则时暂停客户端流、嗅探 ClientHello 中的 SNI,用按域签发的证书做 MITM;未命中规则时字节级直通。
+Plain HTTP uses absolute request URIs. For CONNECT, the engine replies with `200 Connection Established` and creates a tunnel. When SSL Proxying rules match, it pauses the client stream, reads SNI from the ClientHello, and intercepts TLS with a dynamically issued certificate. Otherwise, bytes pass through unchanged.
 
-## 已知限制
+## Known limitations
 
-- WebSocket over HTTP/2(RFC 8441)未支持;`ws://`/`wss://` 走 HTTP/1.1 Upgrade(与真实 Proxyman Windows 一致,其 asar 中亦无 RFC 8441 支持)。
-- 捕获正文默认使用磁盘存储：100,000 条事务、每方向 256 KiB 内存预览、4 GiB 会话正文预算，可在设置调整。配额、写盘或解压失败会显示不完整状态，并拒绝把部分正文导出为完整文件；重复请求和导出按需回读原文。关闭磁盘存储后使用已有内存预算。
-- HTTP/1 与 HTTP/2 共用按需缓冲策略。正文修改工具的请求缓冲上限为单请求 32 MiB / 合计 128 MiB；缓冲响应和解压输出上限为 32 MiB，超限明确拒绝，不发送截断的成功响应。普通流式转发不受该修改上限影响。
-- 大 JSON 默认展示前 128 KiB 的无高亮预览，避免创建大量 DOM；可主动启用完整 JSON 工具，复制与保存保留完整已捕获正文。视频和 multipart 图片预览在切换、卸载时释放 Blob URL。
-- WebSocket 分片捕获按 256 KiB 消息预算处理；脚本改写模式的单帧/重组/解压处理上限为 16 MiB。脚本作用域随连接关闭释放，上游连接池随配置变化失效、空闲回收或停止引擎关闭。
-- jq 与会话 JSON/CHLZ 转换在独立 Worker 执行，任务超时 10 秒；jq 限制范围和输出数量，失败会返回错误。会话保存通过临时文件原子替换目标文件。
-- 过滤器 `body contains` 等子句走引擎侧搜索,单响应体最多检索前 1 MiB 解码文本。
-- 未做代码签名,首次运行安装包时 Windows SmartScreen 可能告警。
-- 进程归因基于本机 TCP 连接表,极短连接可能暂时无法归因,引擎会异步补全。
-- 透明抓包(不经系统代理的流量)暂不支持,流量入口依赖系统代理接管。
-- 通用上游 TLS 信任策略仍保留调试模式；另外独立拒绝已知泄露 eMudhra CA 密钥。
-- GUI/CLI 支持原生 `.proxymanlogv2` / `.proxymansessionv2` ZIP 和 HAR；原版双向文件互操作仍待实机验收。
-- i18n 中文基于 Proxyman 官方 zh locale 映射(菜单/详情页签/过滤器页签等主要 chrome);部分深层面板文案仍为英文。
+- WebSocket over HTTP/2 (RFC 8441) is not supported. `ws://` and `wss://` use HTTP/1.1 Upgrade.
+- Captured bodies use disk storage by default, with limits of 100,000 transactions, a 256 KiB in-memory preview per direction, and a 4 GiB session body budget. These are configurable. Quota, write, or decompression failures mark bodies as incomplete and prevent partial exports from being presented as complete. Repeats and exports read full captured bodies on demand. Disabling disk storage restores the existing memory budgets.
+- HTTP/1 and HTTP/2 share an on-demand buffering policy. Body modification tools allow 32 MiB per request and 128 MiB of aggregate request buffering. Buffered responses and decompression output are limited to 32 MiB; oversized content is rejected explicitly. Ordinary streaming forwarding is not subject to these modification limits.
+- Large JSON bodies initially show an unhighlighted 128 KiB preview to limit DOM creation. Full JSON tools can be enabled manually; copying and saving retain the full captured body. Video and multipart image previews release Blob URLs when switched or unmounted.
+- Fragmented WebSocket capture uses a 256 KiB message budget. Script rewriting allows up to 16 MiB per frame, reassembled message, or decompression output. Script scopes are released when connections close. Upstream pools are invalidated by configuration changes, idle cleanup, or engine shutdown.
+- jq and session JSON/CHLZ conversion run in separate workers with a 10-second timeout. jq limits ranges and output counts and reports failures. Session saves atomically replace the target through a temporary file.
+- Engine-side filters such as `body contains` search at most the first 1 MiB of decoded response text.
+- Builds are not code-signed; Windows SmartScreen may show a warning on first launch.
+- Process attribution uses the local TCP connection table. Very short connections may initially lack attribution, which the engine fills in asynchronously when available.
+- Transparent capture is not supported; traffic must be directed through the proxy, normally through system proxy setup.
+- General upstream TLS trust retains the existing debugging policy. A separate policy rejects known compromised eMudhra CA keys.
+- GUI and CLI support native `.proxymanlogv2` / `.proxymansessionv2` ZIP files and HAR. Bidirectional interoperability with the original Proxyman app still requires verification.
+- Chinese UI translations use the Proxyman Chinese locale mapping for major menus, detail tabs, and filters. Some deeper panels still contain English text.
 
-## 第三方开源组件声明(Third-party notices)
+## Third-party notices
 
-脚本沙箱 `@libs` 内置的以下第三方库为官方 npm 发行文件,原样内嵌于 `src/engine/scripting-libs/`,随应用自动落盘到 `scripting-modules/@libs/`,均以 MIT 协议发布:
+The scripting sandbox bundles the following official npm distribution files in `src/engine/scripting-libs/`. The app writes them to `scripting-modules/@libs/` at runtime. Their licenses are listed below.
 
-| 库 | 版本 | 许可证 | 来源文件 |
+| Library | Version | License | Distribution file |
 | --- | --- | --- | --- |
 | pako | 2.1.0 | MIT AND Zlib | `dist/pako.min.js` |
 | crypto-js | 4.2.0 | MIT | `crypto-js.js` |
 | lodash | 4.17.21 | MIT | `lodash.min.js` |
 
-- pako — Copyright © 2013-2023 Nodeca (<https://github.com/nodeca/pako>),MIT(部分 zlib 派生代码遵循 Zlib 许可)。
-- crypto-js — Copyright (C) 2009-2013 Jeff Mott, Copyright (c) 2013-2023 Evan Vosberg (<https://github.com/brix/crypto-js>),MIT。
-- lodash — Copyright OpenJS Foundation and other contributors (<https://lodash.com/>),MIT。
+- pako — Copyright © 2013–2023 [Nodeca](https://github.com/nodeca/pako), MIT; some zlib-derived code uses the Zlib license.
+- crypto-js — Copyright © 2009–2013 Jeff Mott; © 2013–2023 Evan Vosberg and contributors ([source](https://github.com/brix/crypto-js)), MIT.
+- lodash — Copyright [OpenJS Foundation and other contributors](https://lodash.com/), MIT.
 
-各库的完整许可证文本见其 npm 包内 LICENSE 文件。
+Full license texts are available in the libraries' npm packages.
 
-## 本次功能补齐
+## Implementation and verification notes
 
-MCP / headless、GraphQL 匹配、脚本数据契约、原生文件、专用预览、代码生成、终端与设备设置等实现和验收状态见 [FUNCTIONAL_IMPLEMENTATION.md](docs/FUNCTIONAL_IMPLEMENTATION.md)。
+Implementation details and verification status for MCP/headless mode, GraphQL matching, scripting contracts, native files, specialized previews, code generation, terminal setup, and device setup are recorded in [Functional implementation](docs/FUNCTIONAL_IMPLEMENTATION.md) (Chinese). See [Local data and privacy](docs/WORKSPACE_AND_PRIVACY.md) (Chinese) for data handling and retired account features.
