@@ -1,0 +1,425 @@
+/* =====================================================================
+   dialogs.css — shared styling for the CB.* dialog suite (spec §7.4/G39).
+   Buttons: `padding:6px 12px; min-width:100px; border-radius:6px`
+     - primary      : bg var(--selection), white text
+     - secondary    : outlined var(--line)
+     - destructive  : bg #d33d3d, white text (with optional spinner)
+   ===================================================================== */
+
+/* ---------- buttons ---------- */
+
+.dlg-btn {
+  padding: 6px 12px;
+  min-width: 100px;
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 18px;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  background: hsl(var(--popover));
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.dlg-btn:hover:not(:disabled) {
+  background: var(--accent-soft);
+}
+.dlg-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.dlg-btn.primary {
+  background: var(--selection);
+  color: #fff;
+  border-color: transparent;
+}
+.dlg-btn.primary:hover:not(:disabled) {
+  background: var(--selection);
+  filter: brightness(1.1);
+}
+
+.dlg-btn.destructive {
+  background: #d33d3d;
+  color: #fff;
+  border-color: transparent;
+}
+.dlg-btn.destructive:hover:not(:disabled) {
+  background: #d33d3d;
+  filter: brightness(1.08);
+}
+
+.dlg-btn.dlg-btn-sm {
+  min-width: 0;
+  padding: 3px 10px;
+  font-size: 12px;
+}
+
+.dlg-spinner {
+  width: 12px;
+  height: 12px;
+  border: 2px solid rgb(255 255 255 / 0.35);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: dlg-spin 700ms linear infinite;
+}
+@keyframes dlg-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---------- form fields ---------- */
+
+.dlg-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.dlg-section:last-child {
+  margin-bottom: 0;
+}
+
+.dlg-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.dlg-input,
+.dlg-textarea {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg-window);
+  color: var(--text);
+  font-size: 13px;
+  padding: 6px 8px;
+  outline: none;
+}
+.dlg-input:focus,
+.dlg-textarea:focus {
+  border-color: var(--selection);
+}
+.dlg-textarea {
+  min-height: 140px;
+  resize: vertical;
+  font-family: inherit;
+  line-height: 1.45;
+}
+
+.dlg-help {
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.dlg-error {
+  font-size: 12px;
+  color: #d33d3d;
+  line-height: 1.5;
+}
+
+/* ---------- switch row ---------- */
+
+.dlg-switch-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.dlg-switch {
+  position: relative;
+  width: 34px;
+  height: 20px;
+  flex-shrink: 0;
+}
+.dlg-switch input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.dlg-switch-track {
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  border: 1px solid var(--line);
+  transition: background 150ms ease;
+  pointer-events: none;
+}
+.dlg-switch-track::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+  transition: transform 150ms ease;
+}
+.dlg-switch input:checked + .dlg-switch-track {
+  background: var(--selection);
+  border-color: var(--selection);
+}
+.dlg-switch input:checked + .dlg-switch-track::after {
+  transform: translateX(14px);
+}
+
+/* checkbox (Alert Before Quitting, Advance Proxy) */
+.dlg-checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text);
+  cursor: pointer;
+  user-select: none;
+}
+.dlg-checkbox-row input {
+  accent-color: var(--selection);
+  margin: 0;
+}
+
+/* ---------- code block (Manual Setup / snippets) ---------- */
+
+.dlg-code {
+  position: relative;
+  background: var(--background-black-white);
+  color: var(--bg-window);
+  border-radius: 6px;
+  padding: 10px 12px;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-size: 12px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-all;
+  padding-right: 40px;
+}
+.dlg-code-copy {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  border: none;
+  border-radius: 5px;
+  background: rgb(255 255 255 / 0.12);
+  color: inherit;
+  font-size: 11px;
+  padding: 3px 8px;
+  cursor: pointer;
+}
+.dlg-code-copy:hover {
+  background: rgb(255 255 255 / 0.25);
+}
+
+/* ---------- pre (Changelog markdown dump) ---------- */
+
+.dlg-pre {
+  margin: 0;
+  background: var(--surface-1000, rgba(127, 127, 127, 0.08));
+  border: 1px solid var(--line-soft);
+  border-radius: 6px;
+  padding: 12px;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-size: 12px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--text);
+  max-height: 52vh;
+  overflow: auto;
+}
+
+/* ---------- host/domain list (Pinned Domain) ---------- */
+
+.dlg-list {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  max-height: 220px;
+  overflow: auto;
+  background: var(--bg-window);
+}
+.dlg-list-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 10px;
+  font-size: 13px;
+  color: var(--text);
+  border-bottom: 1px solid var(--line-soft);
+}
+.dlg-list-row:last-child {
+  border-bottom: none;
+}
+.dlg-list-row:hover {
+  background: var(--accent-soft);
+}
+.dlg-list-empty {
+  padding: 16px 10px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.dlg-list-remove {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 12px;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+.dlg-list-remove:hover {
+  background: rgb(211 61 61 / 0.12);
+  color: #d33d3d;
+}
+.dlg-add-row {
+  display: flex;
+  gap: 8px;
+}
+.dlg-add-row .dlg-input {
+  flex: 1;
+}
+
+/* ---------- tab bar (Certificate Guide) ---------- */
+
+.dlg-tabs {
+  display: flex;
+  gap: 2px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 14px;
+}
+.dlg-tab {
+  border: none;
+  background: transparent;
+  font-size: 13px;
+  color: var(--text-secondary);
+  padding: 6px 14px;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+.dlg-tab:hover {
+  color: var(--text);
+}
+.dlg-tab.active {
+  color: var(--selection);
+  font-weight: 600;
+  border-bottom-color: var(--selection);
+}
+
+/* ---------- numbered steps (guides) ---------- */
+
+.dlg-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: dlg-step;
+}
+.dlg-step {
+  display: flex;
+  gap: 10px;
+  counter-increment: dlg-step;
+}
+.dlg-step-badge {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--selection);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 1px;
+}
+.dlg-step-badge::before {
+  content: counter(dlg-step);
+}
+.dlg-step-body {
+  flex: 1;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text);
+  min-width: 0;
+}
+.dlg-step-body b {
+  font-weight: 600;
+}
+.dlg-step-body .dlg-code {
+  margin-top: 6px;
+}
+
+/* ---------- inline link / external-link button ---------- */
+
+.dlg-link {
+  border: none;
+  background: transparent;
+  color: var(--selection);
+  font-size: 13px;
+  cursor: pointer;
+  padding: 0;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.dlg-link:hover {
+  text-decoration: underline;
+}
+
+.dlg-link-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* ---------- fallback card (Changelog offline) ---------- */
+
+.dlg-empty-card {
+  border: 1px dashed var(--line);
+  border-radius: 6px;
+  padding: 22px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.dlg-empty-card .dlg-version {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.dlg-footer-space {
+  flex: 1;
+}
+
+.dlg-rows {
+  display: grid;
+  grid-template-columns: 130px 1fr;
+  gap: 10px 12px;
+  align-items: center;
+}
+.dlg-rows .dlg-label {
+  justify-self: start;
+}

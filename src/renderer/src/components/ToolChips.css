@@ -1,0 +1,33 @@
+.tool-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-top: 1px solid var(--line);
+  background: var(--bg-toolbar);
+  flex-shrink: 0;
+  overflow-x: auto;
+}
+.tool-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  padding: 2px 9px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+.tool-chip:hover {
+  border-color: var(--accent);
+}
+.chip-count {
+  font-size: 10px;
+  background: var(--accent);
+  color: var(--bg-table);
+  border-radius: 8px;
+  padding: 0 5px;
+  font-weight: 600;
+}

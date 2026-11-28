@@ -1,0 +1,28 @@
+.filter-tabs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 30px;
+  padding: 0 8px;
+  background: var(--bg-toolbar);
+  border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.filter-tab {
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 5px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+.filter-tab:hover {
+  background: var(--accent-soft);
+}
+.filter-tab.active {
+  background: var(--ns-selected-bg);
+  color: var(--ns-selected-text);
+  font-weight: 500;
+}

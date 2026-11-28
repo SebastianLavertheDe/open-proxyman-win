@@ -1,0 +1,338 @@
+/* Traffic table — Proxyman Windows v26.3.0 exact values (bundle 4432 /
+   tokens.md §4.5 §6 §7):
+   - column header 31px, bg --tt-header-bg (#fcfcfc / dark #24272A), color
+     inherit (dark #e0e0e0), bottom border #e0e0e0 (dark #4a4f4d)
+   - row height = tableFontSize + 20 (--row-height injected inline), zebra
+     odd #f5f5f5 / even transparent (dark #262626 / #2d2d2d)
+   - selection #0065E1 !important + white text (both themes); hover
+     rgba(1,99,225,.2) (both themes)
+   - cells have no borders (MUI .MuiDataGrid-cell{border:none})
+   - semantic badges (7 border/bg/text triples), 18px pills
+   - highlight rows: 11 fixed Apple colors at 28% alpha (selected > highlight
+     > zebra precedence) */
+
+.traffic-table {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--tt-root-bg, #ffffff);
+  color: var(--tt-row-color, inherit);
+  overflow: hidden;
+}
+
+.tt-header {
+  display: flex;
+  height: 31px;
+  background: var(--tt-header-bg, #fcfcfc);
+  color: var(--tt-header-color, inherit);
+  border-bottom: 1px solid #e0e0e0;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+html.dark .tt-header {
+  border-bottom-color: #4a4f4d;
+}
+
+.tt-hcell {
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.tt-body {
+  flex: 1;
+  overflow: auto;
+  position: relative;
+  outline: none;
+}
+
+.tt-row {
+  position: absolute;
+  display: flex;
+  left: 0;
+  align-items: center;
+  cursor: default;
+}
+.tt-row:focus {
+  outline: none;
+}
+
+/* zebra: index even -> "even" (transparent/inherit), odd -> odd bg */
+.tt-row.even {
+  background: var(--tt-row-even-bg);
+}
+.tt-row.odd {
+  background: var(--tt-row-odd-bg, #f5f5f5);
+}
+/* restored session rows dimmed underneath (zebra level) */
+.tt-row.old {
+  background: var(--row-old, #f4f4f4);
+}
+
+/* row highlight: 11 fixed swatches at 28% alpha (beats zebra, loses to hover) */
+.tt-row.hl-1 { background: rgba(255, 69, 58, 0.28); }
+.tt-row.hl-2 { background: rgba(255, 159, 10, 0.28); }
+.tt-row.hl-3 { background: rgba(255, 214, 10, 0.28); }
+.tt-row.hl-4 { background: rgba(48, 209, 88, 0.28); }
+.tt-row.hl-5 { background: rgba(50, 210, 232, 0.28); }
+.tt-row.hl-6 { background: rgba(10, 132, 255, 0.28); }
+.tt-row.hl-7 { background: rgba(94, 92, 230, 0.28); }
+.tt-row.hl-8 { background: rgba(191, 90, 242, 0.28); }
+.tt-row.hl-9 { background: rgba(255, 55, 95, 0.28); }
+.tt-row.hl-10 { background: rgba(172, 142, 104, 0.28); }
+.tt-row.hl-11 { background: rgba(152, 152, 157, 0.28); }
+
+/* hover: same value in both themes (upstream --mui-datagrid-hover-bg) */
+.tt-row:hover {
+  background: var(--tt-hover-bg, rgba(1, 99, 225, 0.2));
+}
+
+/* selection: #0065E1 in both themes, white text (upstream Mui-selected) */
+.tt-row.selected {
+  background: #0059d1 !important;
+  color: #fff;
+}
+/* Badges keep their semantic text, background and border as a matched set.
+   Inheriting the selected row's white text makes light badge fills unreadable. */
+
+.tt-cell {
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  height: 100%;
+  font-size: inherit;
+  border: none;
+  overflow: hidden;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.tt-cell:last-child {
+  flex: 1;
+}
+
+.cell-dot {
+  display: inline-flex;
+  width: 14px;
+}
+
+.dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.dot-2xx { background: var(--badge-success-text); }
+.dot-3xx { background: var(--badge-info-text); }
+.dot-4xx { background: var(--badge-warning-text); }
+.dot-5xx { background: var(--badge-danger-text); }
+.dot-none { background: var(--text-tertiary); opacity: 0.5; }
+.dot-pending {
+  background: var(--badge-warning-text);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+.dot-fail { background: var(--badge-danger-text); }
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+/* secondary/primary label colors apply on non-selected rows only, so the
+   selected row's white text inherits into every cell (upstream
+   .MuiDataGrid-row:not(.Mui-selected) .data-grid-*-label pattern) */
+.tt-row:not(.selected) .cell-idx {
+  color: var(--text-secondary);
+}
+
+.cell-url {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tt-row:not(.selected) .cell-url {
+  color: var(--text);
+}
+
+.cell-client {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  overflow: hidden;
+}
+.client-icon {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+.client-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- semantic badges (method / status pills) ---------- */
+/* sizes per spec: method h18 min-w52, status h18 padding 0 8px */
+.mbadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 18px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.mbadge-method {
+  min-width: 52px;
+}
+.mbadge-success { border-color: var(--badge-success-border); background: var(--badge-success-bg); color: var(--badge-success-text); }
+.mbadge-info { border-color: var(--badge-info-border); background: var(--badge-info-bg); color: var(--badge-info-text); }
+.mbadge-warning { border-color: var(--badge-warning-border); background: var(--badge-warning-bg); color: var(--badge-warning-text); }
+.mbadge-accent { border-color: var(--badge-accent-border); background: var(--badge-accent-bg); color: var(--badge-accent-text); }
+.mbadge-danger { border-color: var(--badge-danger-border); background: var(--badge-danger-bg); color: var(--badge-danger-text); }
+.mbadge-pink { border-color: var(--badge-pink-border); background: var(--badge-pink-bg); color: var(--badge-pink-text); }
+.mbadge-neutral { border-color: var(--badge-neutral-border); background: var(--badge-neutral-bg); color: var(--badge-neutral-text); }
+
+/* legacy compat: DetailPane urlbar status chip still uses .badge badge-2xx..
+   class names globally; restyled onto the same semantic triples. (DetailPane
+   should migrate to its own classes later.) */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+.badge-2xx { border-color: var(--badge-success-border); background: var(--badge-success-bg); color: var(--badge-success-text); }
+.badge-3xx { border-color: var(--badge-info-border); background: var(--badge-info-bg); color: var(--badge-info-text); }
+.badge-4xx { border-color: var(--badge-warning-border); background: var(--badge-warning-bg); color: var(--badge-warning-text); }
+.badge-5xx { border-color: var(--badge-danger-border); background: var(--badge-danger-bg); color: var(--badge-danger-text); }
+.badge-fail { border-color: var(--badge-danger-border); background: var(--badge-danger-bg); color: var(--badge-danger-text); }
+
+.tt-row:not(.selected) .cell-time,
+.tt-row:not(.selected) .cell-duration,
+.tt-row:not(.selected) .cell-size,
+.tt-row:not(.selected) .cell-none {
+  color: var(--text-secondary);
+}
+.tt-row:not(.selected) .cell-none {
+  color: var(--text-tertiary);
+}
+
+.ssl-lock {
+  font-size: 11px;
+}
+
+.cell-comment {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.edited-badge,
+.tools-badge {
+  font-size: 11px;
+}
+.tt-row:not(.selected) .edited-badge,
+.tt-row:not(.selected) .tools-badge {
+  color: var(--badge-success-text);
+}
+
+/* repeat advanced dialog */
+.repeat-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 400;
+  background: rgba(0, 0, 0, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.repeat-modal {
+  width: 320px;
+  background: var(--bg-1, #fff);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.repeat-modal-title {
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.repeat-modal-row {
+  font-size: 11px;
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.repeat-modal label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.repeat-modal label input {
+  width: 120px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 3px 6px;
+  background: var(--bg-2);
+  color: var(--text);
+}
+
+.repeat-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+/* custom header columns dialog */
+.cc-modal { width: 560px; }
+.cc-subtitle { font-size: 12px; color: var(--text-secondary); margin: 4px 0 10px; }
+.cc-panels { display: flex; gap: 12px; }
+.cc-panel { flex: 1; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 4px; padding: 6px; min-width: 0; }
+.cc-panel-title { font-size: 12px; font-weight: 600; margin-bottom: 6px; }
+.cc-list { max-height: 240px; overflow-y: auto; }
+.cc-row { display: flex; align-items: center; gap: 6px; height: 24px; font-size: 12px; }
+.cc-row input { margin: 0; }
+.cc-key { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cc-del { border: none; background: none; color: var(--text-secondary); cursor: pointer; font-size: 11px; }
+.cc-del:hover { color: var(--danger, #d33); }
+.cc-actions { margin-top: 6px; }
+.cc-add-column { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 0; }
+.cc-add-column input { margin-left: 8px; }
+.cc-footer { font-size: 11px; color: var(--text-secondary); margin: 10px 0 4px; }
+.cell-url.truncate-head { direction: rtl; text-align: left; }
+.cell-url.truncate-head > * { direction: ltr; unicode-bidi: isolate; }
+.tt-resize-handle { position: absolute; right: 0; top: 0; bottom: 0; width: 6px; cursor: col-resize; z-index: 1; }
+.tt-resize-handle:hover { background: var(--accent, #0063e1); }
+
+.tt-empty-overlay { padding: 48px 20px; text-align: center; color: var(--text-secondary); }
+
+.tt-hcell {font-size:13px}.tt-empty-overlay {background:transparent}.tt-body:has(.tt-empty-overlay) {background:repeating-linear-gradient(to bottom,var(--tt-root-bg) 0,var(--tt-root-bg) var(--row-height),var(--tt-row-odd-bg) var(--row-height),var(--tt-row-odd-bg) calc(var(--row-height)*2))}

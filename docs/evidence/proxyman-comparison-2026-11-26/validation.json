@@ -1,0 +1,67 @@
+{
+  "date": "2026-11-27",
+  "document": "docs/PROXYMAN_FUNCTIONAL_COMPARISON.md",
+  "differences": {
+    "count": 22,
+    "unique": 22,
+    "ids": [
+      "F01",
+      "F02",
+      "F03",
+      "F04",
+      "F05",
+      "F06",
+      "F07",
+      "F08",
+      "F09",
+      "F10",
+      "F11",
+      "F12",
+      "F13",
+      "F14",
+      "F15",
+      "F16",
+      "F17",
+      "F18",
+      "F19",
+      "F20",
+      "F21",
+      "F22"
+    ]
+  },
+  "source_references": {
+    "count": 60,
+    "missing": []
+  },
+  "source_snapshot": {
+    "files": 223,
+    "mismatches": []
+  },
+  "evidence": {
+    "rea": "ev_f4de9ea4f77eb89d5c85cd58153ab25224ca0f9a9aae8992b2cc798b8677952d",
+    "behavior_probes": 7,
+    "observations": 29
+  },
+  "tests": [
+    {
+      "command": "node node_modules/vitest/vitest.mjs run tests/unit/har.test.ts tests/unit/protobuf.test.ts tests/unit/default-rules.test.ts --reporter=dot",
+      "result": "passed",
+      "files": 3,
+      "passed": 59,
+      "failed": 0
+    },
+    {
+      "command": "node Scripts/test_proxymanlogv2.mjs",
+      "result": "passed after environment-only temporary-directory workaround",
+      "passed": 86,
+      "failed": 0,
+      "initial_blocker": "ERR_UNSUPPORTED_DIR_IMPORT: test constructs a file URL from a temporary path containing a #; rerun with TEMP/TMP under task directory passed. Product source unchanged."
+    }
+  ],
+  "limitations": [
+    "No full application/UI end-to-end run",
+    "No original-app runtime fixtures",
+    "No external service/device/certificate or system-proxy mutations",
+    "REA partial semantic coverage; see rea-summary.json"
+  ]
+}

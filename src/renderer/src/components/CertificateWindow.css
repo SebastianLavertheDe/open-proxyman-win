@@ -1,0 +1,248 @@
+/* Certificate window: CA info, install/remove/export. */
+
+.cert-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 12px;
+}
+
+.cw-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cw-status-title {
+  font-size: 12px;
+  font-weight: 600;
+  margin-right: 4px;
+}
+
+.cw-badge {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 9px;
+  white-space: nowrap;
+}
+.cw-badge.ok {
+  background: color-mix(in srgb, var(--status-2xx) 15%, transparent);
+  color: var(--status-2xx);
+}
+.cw-badge.bad {
+  background: color-mix(in srgb, var(--status-5xx) 12%, transparent);
+  color: var(--status-5xx);
+}
+
+.cw-fields {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  gap: 5px 12px;
+  align-items: baseline;
+}
+
+.cw-flabel {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.cw-fvalue {
+  font-size: 11.5px;
+  color: var(--text);
+  user-select: text;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.cw-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cw-btn {
+  height: 24px;
+  padding: 0 12px;
+  font-size: 12px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--bg-table);
+  color: var(--text);
+}
+.cw-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.cw-btn.danger:hover:not(:disabled) {
+  border-color: var(--status-5xx);
+  color: var(--status-5xx);
+}
+.cw-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.cw-message {
+  font-size: 11px;
+  color: var(--text-secondary);
+  min-height: 15px;
+  user-select: text;
+  white-space: pre-wrap;
+}
+
+.cw-note {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+  background: var(--bg-group);
+  border: 1px solid var(--line-soft);
+  border-radius: 6px;
+  padding: 8px 10px;
+}
+
+.cw-loading {
+  padding: 24px 4px;
+  color: var(--text-tertiary);
+  font-size: 12px;
+}
+
+.cert-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 6px 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.cert-tab {
+  font-size: 12.5px;
+  padding: 5px 16px;
+  border-radius: 6px 6px 0 0;
+  color: var(--text-secondary);
+}
+.cert-tab.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+.cw-export-label {
+  font-size: 11.5px;
+  color: var(--text-tertiary);
+  margin-left: 8px;
+}
+.cert-client {
+  padding: 4px 0;
+}
+
+/* Root tab: default vs custom root certificate */
+.cert-root-choice {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 4px;
+}
+.cert-root-opt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  cursor: pointer;
+  padding: 4px 10px;
+  border-radius: 5px;
+  border: 1px solid var(--border, #e0e0e0);
+}
+.cert-root-opt.selected {
+  background: var(--accent-soft, #e8f0fe);
+  border-color: var(--accent, #2f6fed);
+}
+
+/* Custom tab: per-host certificate table */
+.cert-custom-table {
+  border: 1px solid var(--border, #e0e0e0);
+  border-radius: 6px;
+  overflow: hidden;
+  margin: 8px 0;
+}
+.cert-custom-row {
+  display: grid;
+  grid-template-columns: 1fr 70px 190px 130px;
+  gap: 8px;
+  align-items: center;
+  padding: 5px 10px;
+  font-size: 12px;
+  border-bottom: 1px solid var(--border-faint, #f0f0f0);
+}
+.cert-custom-row:last-child {
+  border-bottom: none;
+}
+.cert-custom-head {
+  font-weight: 600;
+  color: var(--text-muted, #777);
+  background: var(--bg-subtle, #fafafa);
+}
+.cert-custom-actions {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+.cert-custom-actions button {
+  font-size: 11px;
+  padding: 1px 8px;
+}
+.cert-custom-actions button.danger {
+  color: #d9463e;
+}
+
+/* Import / preview dialogs */
+.cert-dialog-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 300;
+}
+.cert-dialog {
+  background: var(--bg-window, #fff);
+  border-radius: 8px;
+  min-width: 420px;
+  padding: 16px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+}
+.cert-dialog-title {
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+.cert-dialog-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.cert-dialog-field span {
+  width: 90px;
+  font-size: 13px;
+}
+.cert-dialog-field input {
+  flex: 1;
+}
+.cert-dialog-help {
+  font-size: 12px;
+  color: var(--text-muted, #888);
+  margin: 4px 0 12px;
+}
+.cert-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.cert-dialog-actions button.primary {
+  background: var(--accent, #2f6fed);
+  color: #fff;
+  border: none;
+}
+.cert-dialog-actions button.danger {
+  background: #d9463e;
+  color: #fff;
+  border: none;
+}

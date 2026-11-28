@@ -1,0 +1,14 @@
+.json-hl {
+  white-space: pre-wrap;
+  word-break: break-all;
+  user-select: text;
+}
+
+.jh-key { color: var(--json-key); }
+.jh-string { color: var(--json-string); }
+.jh-number { color: var(--json-number); }
+.jh-bool { color: var(--json-bool); }
+.jh-null { color: var(--json-bool); }
+.jh-url { color: var(--json-url); }
+.jh-plain { color: var(--text); }
+.json-large-notice { padding: 8px; color: var(--text-secondary); font-size: 12px; }

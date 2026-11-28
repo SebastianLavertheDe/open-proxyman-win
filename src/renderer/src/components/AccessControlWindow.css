@@ -1,0 +1,193 @@
+/* Access Control window */
+.acwin-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 240;
+}
+.acwin {
+  background: var(--bg-window, #fff);
+  border: 1px solid var(--border, #d0d0d0);
+  border-radius: 8px;
+  min-width: 480px;
+  max-width: 640px;
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+}
+.acwin-head {
+  display: flex;
+  align-items: center;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border, #e0e0e0);
+}
+.acwin-title {
+  font-weight: 600;
+  flex: 1;
+}
+.acwin-close {
+  background: none;
+  border: none;
+  font-size: 14px;
+  cursor: pointer;
+  color: var(--text-muted, #888);
+  padding: 2px 6px;
+}
+.acwin-close:hover {
+  color: var(--text, #222);
+}
+.acwin-body {
+  padding: 12px 14px;
+  overflow: auto;
+}
+.acwin-section-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted, #666);
+  margin-bottom: 6px;
+}
+.acwin-modes {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.acwin-mode {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.acwin-table-wrap {
+  border: 1px solid var(--border, #e0e0e0);
+  border-radius: 6px;
+  margin-bottom: 12px;
+  overflow: hidden;
+}
+.acwin-toolbar {
+  display: flex;
+  gap: 4px;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--border, #e0e0e0);
+  background: var(--bg-subtle, #f6f6f6);
+}
+.acwin-toolbar button {
+  min-width: 26px;
+  padding: 2px 8px;
+  font-size: 13px;
+}
+.acwin-toolbar button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.acwin-cols {
+  display: grid;
+  grid-template-columns: 90px 1fr;
+  padding: 5px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted, #777);
+  border-bottom: 1px solid var(--border, #e6e6e6);
+  background: var(--bg-subtle, #fafafa);
+}
+.acwin-rows {
+  max-height: 220px;
+  overflow: auto;
+}
+.acwin-empty {
+  padding: 18px 10px;
+  text-align: center;
+  color: var(--text-muted, #999);
+  font-size: 12px;
+}
+.acwin-row {
+  display: grid;
+  grid-template-columns: 90px 1fr auto;
+  align-items: center;
+  padding: 4px 10px;
+  font-size: 13px;
+  border-bottom: 1px solid var(--border-faint, #f0f0f0);
+  cursor: default;
+}
+.acwin-row.selected {
+  background: var(--accent-soft, #e8f0fe);
+}
+.acwin-row-actions {
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.acwin-row:hover .acwin-row-actions {
+  opacity: 1;
+}
+.acwin-row-actions button {
+  font-size: 11px;
+  padding: 1px 7px;
+}
+.acwin-help {
+  font-size: 12px;
+  color: var(--text, #444);
+}
+.acwin-help p {
+  margin: 2px 0;
+}
+.acwin-help-muted {
+  color: var(--text-muted, #999);
+}
+.acwin-dialog-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 260;
+}
+.acwin-dialog {
+  background: var(--bg-window, #fff);
+  border-radius: 8px;
+  min-width: 380px;
+  padding: 16px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+}
+.acwin-dialog-title {
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+.acwin-dialog-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+.acwin-dialog-field span {
+  width: 80px;
+  font-size: 13px;
+}
+.acwin-dialog-field input {
+  flex: 1;
+}
+.acwin-dialog-help {
+  font-size: 12px;
+  color: var(--text-muted, #888);
+  margin: 4px 0 14px 90px;
+}
+.acwin-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.acwin-dialog-actions button.primary {
+  background: var(--accent, #2f6fed);
+  color: #fff;
+  border: none;
+}
+.acwin-dialog-actions button.danger {
+  background: #d9463e;
+  color: #fff;
+  border: none;
+}

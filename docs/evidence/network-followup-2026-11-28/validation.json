@@ -1,0 +1,245 @@
+{
+  "date": "2026-11-28",
+  "timezone": "Asia/Shanghai",
+  "generatedAt": "2026-11-27T16:05:37.055Z",
+  "scope": "Follow up previous localhost EACCES failures and unexecuted Electron fixture",
+  "checks": [
+    {
+      "command": "npm run test:network -- --check",
+      "status": "passed",
+      "exitCode": 0,
+      "evidence": "loopback-check.json"
+    },
+    {
+      "command": "npm run test:network",
+      "status": "passed",
+      "exitCode": 0,
+      "testFiles": 5,
+      "total": 56,
+      "passed": 56,
+      "failed": 0,
+      "includedInFullSuite": true
+    },
+    {
+      "command": "npm run test:unit -- --reporter=default --reporter=json --outputFile=_re_work/network-followup-2026-11-28/unit-tests.json",
+      "status": "passed",
+      "exitCode": 0,
+      "testFiles": 40,
+      "total": 624,
+      "passed": 624,
+      "failed": 0,
+      "skipped": 0,
+      "evidence": "unit-tests.json"
+    },
+    {
+      "command": "npm run typecheck",
+      "status": "passed",
+      "exitCode": 0
+    },
+    {
+      "command": "npm run build",
+      "status": "passed",
+      "exitCode": 0,
+      "bundles": [
+        "main",
+        "preload",
+        "renderer"
+      ],
+      "notes": "Existing static/dynamic api.ts import warning remains."
+    },
+    {
+      "command": "node Scripts/test_proxymanlogv2.mjs",
+      "status": "passed",
+      "exitCode": 0,
+      "passed": 86,
+      "failed": 0,
+      "notes": "Synthetic codec checks; original Proxyman bidirectional interoperability remains unverified."
+    },
+    {
+      "command": "node Scripts/test_functional_ui.mjs",
+      "status": "passed",
+      "exitCode": 0,
+      "checks": [
+        "MCP settings and IPC return usable bridge configuration without starting capture",
+        "GitHub device authorization and token choices are reachable",
+        "Self-hosted workspace manager remains accessible in Tools",
+        "SSL app exclusion controls are separated from app inclusion"
+      ],
+      "evidence": "gui-result.json",
+      "notes": "4 development-build entry/IPC smoke checks; not full GUI or packaged acceptance. Fixture selectors and navigation repaired."
+    },
+    {
+      "command": "node _re_work/network-followup-2026-11-28/mcp-headless-smoke.mjs",
+      "status": "passed",
+      "exitCode": 0,
+      "checks": [
+        "Bridge launches the real application headlessly using an isolated profile and completes MCP initialize",
+        "Discovers 34 real application tools over stdio and authenticated loopback HTTP",
+        "Headless engine forwards real loopback HTTP traffic and records it",
+        "Compose and captured flow listing work through the full MCP-to-engine path",
+        "Closing bridge stdin exits the owning application, removes the handshake and closes its proxy listener"
+      ],
+      "evidence": "mcp-headless-result.json",
+      "notes": "Real Electron application launched by bridge with an isolated profile, no system proxy takeover or certificate trust installation. Owner exit, handshake removal and closed proxy listener verified."
+    }
+  ],
+  "resolvedFailures": [
+    {
+      "file": "tests/unit/connection-pool.test.ts",
+      "test": "upstream HTTP connection ownership keeps old-config streams alive until completion or explicit shutdown",
+      "previousClassification": "network_validation_unavailable",
+      "status": "passed"
+    },
+    {
+      "file": "tests/unit/connection-pool.test.ts",
+      "test": "upstream HTTP connection ownership keeps streamed uploads intact when an h2c probe falls back to HTTP/1",
+      "previousClassification": "network_validation_unavailable",
+      "status": "passed"
+    },
+    {
+      "file": "tests/unit/connection-pool.test.ts",
+      "test": "upstream HTTP connection ownership reuses connections and refreshes the pool when configuration changes",
+      "previousClassification": "network_validation_unavailable",
+      "status": "passed"
+    },
+    {
+      "file": "tests/unit/http2-lifecycle.test.ts",
+      "test": "HTTP/2 upstream ownership and gRPC termination cancelling one shared-session stream preserves its sibling",
+      "previousClassification": "network_validation_unavailable",
+      "status": "passed"
+    },
+    {
+      "file": "tests/unit/http2-lifecycle.test.ts",
+      "test": "HTTP/2 upstream ownership and gRPC termination respects a small advertised stream concurrency limit",
+      "previousClassification": "network_validation_unavailable",
+      "status": "passed"
+    },
+    {
+      "file": "tests/unit/http2-lifecycle.test.ts",
+      "test": "HTTP/2 upstream ownership and gRPC termination forwards gRPC error trailers and ends the downstream response",
+      "previousClassification": "network_validation_unavailable",
+      "status": "passed"
+    },
+    {
+      "file": "tests/unit/http2-lifecycle.test.ts",
+      "test": "HTTP/2 upstream ownership and gRPC termination reuses successful upstream sessions and releases them on shutdown",
+      "previousClassification": "network_validation_unavailable",
+      "status": "passed"
+    },
+    {
+      "file": "tests/unit/http2-lifecycle.test.ts",
+      "test": "HTTP/2 upstream ownership and gRPC termination forwards ordinary uploads before END_STREAM and charges capture while receiving",
+      "previousClassification": "network_validation_unavailable",
+      "status": "passed"
+    },
+    {
+      "file": "tests/unit/http2-lifecycle.test.ts",
+      "test": "HTTP/2 upstream ownership and gRPC termination cancels the upstream when a client abandons a live stream (grpc=false)",
+      "previousClassification": "network_validation_unavailable",
+      "status": "passed"
+    },
+    {
+      "file": "tests/unit/http2-lifecycle.test.ts",
+      "test": "HTTP/2 upstream ownership and gRPC termination cancels the upstream when a client abandons a live stream (grpc=true)",
+      "previousClassification": "network_validation_unavailable",
+      "status": "passed"
+    },
+    {
+      "file": "tests/unit/http2-lifecycle.test.ts",
+      "test": "HTTP/2 upstream ownership and gRPC termination cancels requests while still waiting for upstream response headers",
+      "previousClassification": "network_validation_unavailable",
+      "status": "passed"
+    },
+    {
+      "file": "tests/unit/http2-lifecycle.test.ts",
+      "test": "HTTP/2 upstream ownership and gRPC termination also cancels an HTTP/1 upstream selected by the h2 relay",
+      "previousClassification": "network_validation_unavailable",
+      "status": "passed"
+    },
+    {
+      "file": "tests/unit/p1.test.ts",
+      "test": "P1 engine behavior applies new rule fields to real http1 responses",
+      "previousClassification": "network_validation_unavailable",
+      "status": "passed"
+    },
+    {
+      "file": "tests/unit/p1.test.ts",
+      "test": "P1 engine behavior applies new rule fields to real http2 responses",
+      "previousClassification": "network_validation_unavailable",
+      "status": "passed"
+    },
+    {
+      "file": "tests/unit/p1.test.ts",
+      "test": "P1 engine behavior follows relative redirects, rewrites POST on 303 and can keep 3xx",
+      "previousClassification": "network_validation_unavailable",
+      "status": "passed"
+    },
+    {
+      "file": "tests/unit/p1.test.ts",
+      "test": "P1 engine behavior strips credentials across origins and preserves POST on 307",
+      "previousClassification": "network_validation_unavailable",
+      "status": "passed"
+    },
+    {
+      "file": "tests/unit/p1.test.ts",
+      "test": "P1 engine behavior stops redirect loops and cancels an active Compose socket",
+      "previousClassification": "network_validation_unavailable",
+      "status": "passed"
+    },
+    {
+      "file": "tests/unit/p2.test.ts",
+      "test": "P2 protocol and data paths performs a real ws upgrade, masks binary/text/Ping and reassembles server fragments",
+      "previousClassification": "network_validation_unavailable",
+      "status": "passed"
+    },
+    {
+      "file": "tests/unit/p2.test.ts",
+      "test": "P2 protocol and data paths performs a real wss upgrade, masks binary/text/Ping and reassembles server fragments",
+      "previousClassification": "network_validation_unavailable",
+      "status": "passed"
+    },
+    {
+      "file": "tests/unit/p2.test.ts",
+      "test": "P2 protocol and data paths rejects failed upgrades and injected headers",
+      "previousClassification": "network_validation_unavailable",
+      "status": "passed"
+    },
+    {
+      "file": "tests/unit/preferences.test.ts",
+      "test": "core preferences applies Map Local delay and header toggle to real http1 responses",
+      "previousClassification": "network_validation_unavailable",
+      "status": "passed"
+    },
+    {
+      "file": "tests/unit/preferences.test.ts",
+      "test": "core preferences applies Map Local delay and header toggle to real http2 responses",
+      "previousClassification": "network_validation_unavailable",
+      "status": "passed"
+    },
+    {
+      "file": "tests/unit/preferences.test.ts",
+      "test": "core preferences aborts an upstream Compose request when its timeout expires and releases its socket",
+      "previousClassification": "network_validation_unavailable",
+      "status": "passed"
+    }
+  ],
+  "causeAssessment": {
+    "currentSession": "Full filesystem and network access; independent TCP loopback, network tests and Electron execution succeed.",
+    "previousSession": "Previous independent probe reported EACCES after successful listen. Its precise blocking layer was not identified. No claim that a firewall or sandbox rule was proven responsible.",
+    "changesToNetworkSecurity": "None"
+  },
+  "codeChanges": [
+    "Scripts/fixtures/functional-ui.cjs: correct renderer selector quoting, target settings tabs instead of top-menu Tools, open/close the sharing server manager and wait for dialog state."
+  ],
+  "remainingAcceptance": [
+    "Full GUI workflows and packaged application smoke test",
+    "Original Proxyman bidirectional LogV2/SessionV2/config interoperability",
+    "Windows process attribution and SSL app exclusion with real client processes",
+    "Root Android emulator CA install, rollback and restore",
+    "Real GitHub Device Flow and self-hosted Workspace login/share/logout",
+    "PowerShell/WSL/Electron client proxy and certificate setup",
+    "Long-session disk, memory and throughput benchmarks",
+    "Other MCP tools beyond tested discovery, status, Compose and flow listing"
+  ],
+  "originalValidation": "../functional-implementation-2026-11-27/validation.json"
+}

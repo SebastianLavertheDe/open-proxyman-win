@@ -1,0 +1,52 @@
+{
+  "name": "open-proxyman-win",
+  "productName": "OpenProxyman",
+  "version": "0.1.0",
+  "description": "Open-source Proxyman-style HTTP/HTTPS debugging proxy for Windows",
+  "main": "./out/main/index.js",
+  "author": "open-proxyman-win contributors",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "mcp": "node Scripts/opx-mcp.mjs",
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "start": "electron-vite preview",
+    "pretest": "npm run build",
+    "test": "npm run test:unit && npm run test:e2e",
+    "test:unit": "vitest run",
+    "test:network": "node Scripts/network-tests.mjs",
+    "test:coverage": "vitest run --coverage",
+    "test:e2e": "node Scripts/run_all_tests.mjs",
+    "test:perf": "node Scripts/perf_soak.mjs --quick && node Scripts/perf_backpressure.mjs --quick && node Scripts/perf_throughput.mjs --quick",
+    "test:perf:ui": "node Scripts/perf_renderer.mjs",
+    "test:perf:full": "node Scripts/perf_soak.mjs && node Scripts/perf_backpressure.mjs && node Scripts/perf_throughput.mjs",
+    "test:loopback": "py Scripts/test_loopback.py",
+    "dist": "electron-vite build && electron-builder",
+    "postinstall": "electron-builder install-app-deps"
+  },
+  "dependencies": {
+    "@fluentui/react-icons": "^2.0.347",
+    "jsonpath": "^1.3.0",
+    "node-forge": "^1.3.1"
+  },
+  "devDependencies": {
+    "@monaco-editor/react": "^4.7.0",
+    "@types/jsonpath": "^0.2.4",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "@vitest/coverage-v8": "^5.1.1",
+    "electron": "^37.0.0",
+    "electron-builder": "^25.1.8",
+    "electron-vite": "^3.1.0",
+    "monaco-editor": "^0.52.2",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "typescript": "^5.8.0",
+    "vite": "^6.3.5",
+    "vitest": "^5.1.1"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "checks": [
+    "MCP settings and IPC return usable bridge configuration without starting capture",
+    "Retired account pages and preload APIs are absent",
+    "Account sharing controls and settings search results are removed while local Tools remain available",
+    "SSL app exclusion controls are separated from app inclusion"
+  ],
+  "errors": []
+}

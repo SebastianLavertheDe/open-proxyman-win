@@ -1,0 +1,223 @@
+{
+  "date": "2026-11-27",
+  "timezone": "Asia/Shanghai",
+  "generatedAt": "2026-11-27T15:48:34.212Z",
+  "scope": "F01-F22 implementation; original Proxyman interoperability not certified",
+  "checks": [
+    {
+      "command": "npm run typecheck",
+      "status": "passed",
+      "exitCode": 0
+    },
+    {
+      "command": "npm run build",
+      "status": "passed",
+      "exitCode": 0,
+      "bundles": [
+        "main",
+        "preload",
+        "renderer"
+      ],
+      "notes": "Vite reports an existing static/dynamic import warning for renderer api.ts."
+    },
+    {
+      "command": "npx vitest run",
+      "status": "not_passed",
+      "total": 624,
+      "passed": 601,
+      "failed": 23,
+      "testFiles": 40,
+      "notes": "23 network-dependent tests failed with localhost EACCES, consequent timeouts, or assertions after connection failure. They remain unverified; no tests were skipped to mask failures."
+    },
+    {
+      "command": "focused Vitest: automation, cli-files, functional-completion, capture-disk, scripting-proxyman-contract, certificate-policy, har, ipc-contract",
+      "status": "passed",
+      "total": 93,
+      "passed": 93,
+      "failed": 0,
+      "includedInFullSuite": true
+    },
+    {
+      "command": "node Scripts/test_proxymanlogv2.mjs",
+      "status": "passed",
+      "passed": 86,
+      "failed": 0,
+      "notes": "Existing runner executed with a plain TEMP path because its file URL construction mishandles # in the sandbox temporary path."
+    },
+    {
+      "command": "node Scripts/test_functional_ui.mjs",
+      "status": "not_executed_successfully",
+      "exitCode": 1,
+      "notes": "Electron exited before creating the fixture profile or result.json. Zero UI assertions are counted as passed."
+    },
+    {
+      "command": "node --check Scripts/opx-mcp.mjs; node --check Scripts/test_functional_ui.mjs; node --check Scripts/fixtures/functional-ui.cjs",
+      "status": "passed",
+      "exitCode": 0
+    }
+  ],
+  "failures": [
+    {
+      "file": "tests/unit/connection-pool.test.ts",
+      "test": "upstream HTTP connection ownership keeps old-config streams alive until completion or explicit shutdown",
+      "classification": "network_validation_unavailable",
+      "message": "Error: connect EACCES 127.0.0.1:2675\n    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:2083:16)"
+    },
+    {
+      "file": "tests/unit/connection-pool.test.ts",
+      "test": "upstream HTTP connection ownership keeps streamed uploads intact when an h2c probe falls back to HTTP/1",
+      "classification": "network_validation_unavailable",
+      "message": "Error: connect EACCES 127.0.0.1:2677\n    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:2083:16)"
+    },
+    {
+      "file": "tests/unit/connection-pool.test.ts",
+      "test": "upstream HTTP connection ownership reuses connections and refreshes the pool when configuration changes",
+      "classification": "network_validation_unavailable",
+      "message": "Error: connect EACCES 127.0.0.1:2680\n    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:2083:16)"
+    },
+    {
+      "file": "tests/unit/http2-lifecycle.test.ts",
+      "test": "HTTP/2 upstream ownership and gRPC termination cancelling one shared-session stream preserves its sibling",
+      "classification": "network_validation_unavailable",
+      "message": "Error: HTTP/2 lifecycle regression timed out\n    at waitUntil (D:/work/open-proxyman-win/tests/unit/http2-lifecycle.test.ts:18:38)\n    at D:/work/open-proxyman-win/tests/unit/http2-lifecycle.test.ts:81:5\n    at file:///D:/work/open-proxyman-win/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:2864:20"
+    },
+    {
+      "file": "tests/unit/http2-lifecycle.test.ts",
+      "test": "HTTP/2 upstream ownership and gRPC termination respects a small advertised stream concurrency limit",
+      "classification": "network_validation_unavailable",
+      "message": "Error: The pending stream has been canceled (caused by: connect EACCES 127.0.0.1:10648)\n    at closeSession (node:internal/http2/core:1255:20)\n    at ClientHttp2Session.destroy (node:internal/http2/core:1635:5)\n    at Socket.socketOnError (node:internal/http2/core:3331:13)\n    at Socket.emit (node:events:514:28)\n    at emitErrorNT (node:internal/streams/destroy:170:8)\n    at emitErrorCloseNT (node:internal/streams/destroy:129:3)\n    at processTicksAndRejections (node:internal/process/task_queues:90:21)"
+    },
+    {
+      "file": "tests/unit/http2-lifecycle.test.ts",
+      "test": "HTTP/2 upstream ownership and gRPC termination forwards gRPC error trailers and ends the downstream response",
+      "classification": "network_validation_unavailable",
+      "message": "Error: HTTP/2 lifecycle regression timed out\n    at waitUntil (D:/work/open-proxyman-win/tests/unit/http2-lifecycle.test.ts:18:38)\n    at D:/work/open-proxyman-win/tests/unit/http2-lifecycle.test.ts:127:5\n    at file:///D:/work/open-proxyman-win/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:2864:20"
+    },
+    {
+      "file": "tests/unit/http2-lifecycle.test.ts",
+      "test": "HTTP/2 upstream ownership and gRPC termination reuses successful upstream sessions and releases them on shutdown",
+      "classification": "network_validation_unavailable",
+      "message": "Error: HTTP/2 lifecycle regression timed out\n    at waitUntil (D:/work/open-proxyman-win/tests/unit/http2-lifecycle.test.ts:18:38)\n    at D:/work/open-proxyman-win/tests/unit/http2-lifecycle.test.ts:143:7\n    at file:///D:/work/open-proxyman-win/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:2864:20"
+    },
+    {
+      "file": "tests/unit/http2-lifecycle.test.ts",
+      "test": "HTTP/2 upstream ownership and gRPC termination forwards ordinary uploads before END_STREAM and charges capture while receiving",
+      "classification": "network_validation_unavailable",
+      "message": "Error: HTTP/2 lifecycle regression timed out\n    at waitUntil (D:/work/open-proxyman-win/tests/unit/http2-lifecycle.test.ts:18:38)\n    at D:/work/open-proxyman-win/tests/unit/http2-lifecycle.test.ts:160:5\n    at file:///D:/work/open-proxyman-win/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:2864:20"
+    },
+    {
+      "file": "tests/unit/http2-lifecycle.test.ts",
+      "test": "HTTP/2 upstream ownership and gRPC termination cancels the upstream when a client abandons a live stream (grpc=false)",
+      "classification": "network_validation_unavailable",
+      "message": "Error: HTTP/2 lifecycle regression timed out\n    at waitUntil (D:/work/open-proxyman-win/tests/unit/http2-lifecycle.test.ts:18:38)\n    at D:/work/open-proxyman-win/tests/unit/http2-lifecycle.test.ts:181:5\n    at file:///D:/work/open-proxyman-win/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:2864:20"
+    },
+    {
+      "file": "tests/unit/http2-lifecycle.test.ts",
+      "test": "HTTP/2 upstream ownership and gRPC termination cancels the upstream when a client abandons a live stream (grpc=true)",
+      "classification": "network_validation_unavailable",
+      "message": "Error: HTTP/2 lifecycle regression timed out\n    at waitUntil (D:/work/open-proxyman-win/tests/unit/http2-lifecycle.test.ts:18:38)\n    at D:/work/open-proxyman-win/tests/unit/http2-lifecycle.test.ts:181:5\n    at file:///D:/work/open-proxyman-win/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:2864:20"
+    },
+    {
+      "file": "tests/unit/http2-lifecycle.test.ts",
+      "test": "HTTP/2 upstream ownership and gRPC termination cancels requests while still waiting for upstream response headers",
+      "classification": "network_validation_unavailable",
+      "message": "Error: HTTP/2 lifecycle regression timed out\n    at waitUntil (D:/work/open-proxyman-win/tests/unit/http2-lifecycle.test.ts:18:38)\n    at D:/work/open-proxyman-win/tests/unit/http2-lifecycle.test.ts:190:5\n    at file:///D:/work/open-proxyman-win/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:2864:20"
+    },
+    {
+      "file": "tests/unit/http2-lifecycle.test.ts",
+      "test": "HTTP/2 upstream ownership and gRPC termination also cancels an HTTP/1 upstream selected by the h2 relay",
+      "classification": "network_validation_unavailable",
+      "message": "Error: HTTP/2 lifecycle regression timed out\n    at waitUntil (D:/work/open-proxyman-win/tests/unit/http2-lifecycle.test.ts:18:38)\n    at D:/work/open-proxyman-win/tests/unit/http2-lifecycle.test.ts:206:5\n    at file:///D:/work/open-proxyman-win/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:2864:20"
+    },
+    {
+      "file": "tests/unit/p1.test.ts",
+      "test": "P1 engine behavior applies new rule fields to real http1 responses",
+      "classification": "network_validation_unavailable",
+      "message": "Error: connect EACCES 127.0.0.1:2686\n    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:2083:16)"
+    },
+    {
+      "file": "tests/unit/p1.test.ts",
+      "test": "P1 engine behavior applies new rule fields to real http2 responses",
+      "classification": "network_validation_unavailable",
+      "message": "Error: The pending stream has been canceled (caused by: connect EACCES 127.0.0.1:2689)\n    at closeSession (node:internal/http2/core:1255:20)\n    at ClientHttp2Session.destroy (node:internal/http2/core:1635:5)\n    at Socket.socketOnError (node:internal/http2/core:3331:13)\n    at Socket.emit (node:events:514:28)\n    at emitErrorNT (node:internal/streams/destroy:170:8)\n    at emitErrorCloseNT (node:internal/streams/destroy:129:3)\n    at processTicksAndRejections (node:internal/process/task_queues:90:21)"
+    },
+    {
+      "file": "tests/unit/p1.test.ts",
+      "test": "P1 engine behavior follows relative redirects, rewrites POST on 303 and can keep 3xx",
+      "classification": "network_validation_unavailable",
+      "message": "AssertionError: expected undefined to be 303 // Object.is equality\n    at D:/work/open-proxyman-win/tests/unit/p1.test.ts:143:151\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at file:///D:/work/open-proxyman-win/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:2864:20"
+    },
+    {
+      "file": "tests/unit/p1.test.ts",
+      "test": "P1 engine behavior strips credentials across origins and preserves POST on 307",
+      "classification": "network_validation_unavailable",
+      "message": "AssertionError: expected undefined to be 'POST' // Object.is equality\n    at D:/work/open-proxyman-win/tests/unit/p1.test.ts:152:25\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at file:///D:/work/open-proxyman-win/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:2864:20"
+    },
+    {
+      "file": "tests/unit/p1.test.ts",
+      "test": "P1 engine behavior stops redirect loops and cancels an active Compose socket",
+      "classification": "network_validation_unavailable",
+      "message": "AssertionError: expected 'connect EACCES 127.0.0.1:2706' to contain 'Too many redirects'\n    at D:/work/open-proxyman-win/tests/unit/p1.test.ts:157:181\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at file:///D:/work/open-proxyman-win/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:2864:20"
+    },
+    {
+      "file": "tests/unit/p2.test.ts",
+      "test": "P2 protocol and data paths performs a real ws upgrade, masks binary/text/Ping and reassembles server fragments",
+      "classification": "network_validation_unavailable",
+      "message": "Error: connect EACCES 127.0.0.1:2695\n    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:2083:16)"
+    },
+    {
+      "file": "tests/unit/p2.test.ts",
+      "test": "P2 protocol and data paths performs a real wss upgrade, masks binary/text/Ping and reassembles server fragments",
+      "classification": "network_validation_unavailable",
+      "message": "Error: connect EACCES 127.0.0.1:2698\n    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:2083:16)"
+    },
+    {
+      "file": "tests/unit/p2.test.ts",
+      "test": "P2 protocol and data paths rejects failed upgrades and injected headers",
+      "classification": "network_validation_unavailable",
+      "message": "Error: expected [Function] to throw error including '403' but got 'connect EACCES 127.0.0.1:2701'\n    at _Assertion.__VITEST_REJECTS__ (file:///D:/work/open-proxyman-win/node_modules/vitest/dist/chunks/index.DNcttN5a.js:2179:33)\n    at _Assertion.propertyGetter (file:///D:/work/open-proxyman-win/node_modules/chai/index.js:1607:27)\n    at Reflect.get (<anonymous>)\n    at Object.proxyGetter [as get] (file:///D:/work/open-proxyman-win/node_modules/chai/index.js:1696:22)\n    at D:/work/open-proxyman-win/tests/unit/p2.test.ts:124:56\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at file:///D:/work/open-proxyman-win/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:2864:20"
+    },
+    {
+      "file": "tests/unit/preferences.test.ts",
+      "test": "core preferences applies Map Local delay and header toggle to real http1 responses",
+      "classification": "network_validation_unavailable",
+      "message": "Error: connect EACCES 127.0.0.1:2708\n    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:2083:16)"
+    },
+    {
+      "file": "tests/unit/preferences.test.ts",
+      "test": "core preferences applies Map Local delay and header toggle to real http2 responses",
+      "classification": "network_validation_unavailable",
+      "message": "Error: The pending stream has been canceled (caused by: connect EACCES 127.0.0.1:2710)\n    at closeSession (node:internal/http2/core:1255:20)\n    at ClientHttp2Session.destroy (node:internal/http2/core:1635:5)\n    at Socket.socketOnError (node:internal/http2/core:3331:13)\n    at Socket.emit (node:events:514:28)\n    at emitErrorNT (node:internal/streams/destroy:170:8)\n    at emitErrorCloseNT (node:internal/streams/destroy:129:3)\n    at processTicksAndRejections (node:internal/process/task_queues:90:21)"
+    },
+    {
+      "file": "tests/unit/preferences.test.ts",
+      "test": "core preferences aborts an upstream Compose request when its timeout expires and releases its socket",
+      "classification": "network_validation_unavailable",
+      "message": "AssertionError: expected 'connect EACCES 127.0.0.1:2712' to contain 'timeout after 40ms'\n    at D:/work/open-proxyman-win/tests/unit/preferences.test.ts:125:74\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at file:///D:/work/open-proxyman-win/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:2864:20"
+    }
+  ],
+  "remainingAcceptance": [
+    "Real localhost HTTP/HTTP2/WebSocket traffic and full MCP stdio-to-application lifecycle",
+    "Electron GUI interactions and packaged application smoke test",
+    "Original Proxyman bidirectional LogV2/SessionV2/config interoperability",
+    "Root-capable Android emulator system CA install, rollback and restore",
+    "Real GitHub OAuth Device Flow with an owned enabled OAuth App client ID",
+    "Self-hosted Workspace service login, share and logout",
+    "PowerShell/WSL/Electron client proxy and certificate connectivity",
+    "Long-session disk and memory/throughput benchmarks"
+  ],
+  "documents": [
+    "../../FUNCTIONAL_IMPLEMENTATION.md",
+    "../../PROXYMAN_FUNCTIONAL_COMPARISON.md"
+  ],
+  "sourceSnapshot": "source-snapshot.json",
+  "loopbackDiagnosis": {
+    "file": "loopback-diagnosis.json",
+    "independentOfProject": true,
+    "listen": "succeeded",
+    "connect": "EACCES",
+    "conclusion": "The independent Node TCP probe can listen but cannot connect to its own loopback listener in this session. The exact enforcing system/security rule has not been identified.",
+    "command": "npm run test:network -- --check",
+    "nextCommandInUnrestrictedTerminal": "npm run test:network"
+  }
+}

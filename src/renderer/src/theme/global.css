@@ -1,0 +1,148 @@
+/* Fonts: same families Proxyman Windows ships (SF Pro Text/Display + SF Mono,
+   weight 400 declared; weight selected by choosing the family — upstream does
+   the same). NOTE: Apple font software, bundled locally for UI parity with the
+   locally installed Proxyman; replace before any redistribution. */
+@font-face {
+  unicode-range: U+0000-024F, U+2000-206F;
+  font-family: 'SF-Pro-Regular';
+  font-style: normal;
+  font-weight: 400;
+  src: url('/fonts/SFProText-Regular.otf') format('opentype');
+}
+@font-face {
+  unicode-range: U+0000-024F, U+2000-206F;
+  font-family: 'SF-Pro-Medium';
+  font-style: normal;
+  font-weight: 400;
+  src: url('/fonts/SFProDisplay-Medium.ttf') format('opentype');
+}
+@font-face {
+  unicode-range: U+0000-024F, U+2000-206F;
+  font-family: 'SF-Pro-SemiBold';
+  font-style: normal;
+  font-weight: 400;
+  src: url('/fonts/SFProDisplay-Semibold.ttf') format('opentype');
+}
+@font-face {
+  unicode-range: U+0000-024F, U+2000-206F;
+  font-family: 'SF-Pro-Bold';
+  font-style: normal;
+  font-weight: 400;
+  src: url('/fonts/SFProText-Bold.ttf') format('opentype');
+}
+@font-face {
+  font-family: 'SF-Mono-Regular';
+  font-style: normal;
+  font-weight: 400;
+  src: url('/fonts/SFMono-Regular.ttf') format('opentype');
+}
+@font-face {
+  font-family: 'SF-Mono-Bold';
+  font-style: normal;
+  font-weight: 400;
+  src: url('/fonts/SFMono-Bold.ttf') format('opentype');
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+body {
+  font-family: var(--font-ui);
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.2858142857;
+  text-transform: none;
+  color: var(--text);
+  background: var(--bg-window);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  cursor: default;
+}
+
+button {
+  font-family: inherit;
+  font-size: inherit;
+  border: none;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+input,
+select,
+textarea {
+  font-family: inherit;
+  font-size: inherit;
+  color: var(--text);
+  background: var(--bg-table);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 2px 6px;
+  outline: none;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--accent);
+}
+
+/* Scrollbars: upstream defines them for the dark theme only; light theme
+   keeps the OS default. */
+html.dark ::-webkit-scrollbar {
+  height: 8px;
+  width: 8px;
+}
+html.dark ::-webkit-scrollbar-track {
+  background: transparent;
+}
+html.dark ::-webkit-scrollbar-thumb {
+  background-color: #717273;
+  border-radius: 4px;
+}
+html.dark ::-webkit-scrollbar-thumb:hover {
+  background-color: #8a8b8c;
+}
+
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+.scrollbar-hide {
+  scrollbar-width: none;
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.font-sfProMedium {
+  font-family: 'SF-Pro-Medium', var(--font-ui);
+}
+.font-sfProSemiBold {
+  font-family: 'SF-Pro-SemiBold', var(--font-ui);
+}
+.font-sfProBold {
+  font-family: 'SF-Pro-Bold', var(--font-ui);
+}
+.font-sfMonoRegular {
+  font-family: 'SF-Mono-Regular', ui-monospace, Consolas, monospace;
+}
+.font-sfMonoBold {
+  font-family: 'SF-Mono-Bold', ui-monospace, Consolas, monospace;
+}
+
+.linkish {
+  color: var(--link);
+  text-decoration: none;
+  cursor: pointer;
+}
+.linkish:hover {
+  text-decoration: underline;
+}

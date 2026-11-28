@@ -1,0 +1,362 @@
+
+=== open-proxyman-win test runner ===
+discovered 19 suite(s), selected 19
+
+
+--- [test_access_control.mjs] ---
+PASS  allowList 未含本机 IP → 拒绝
+PASS  allowList 下 loopback 始终放行
+PASS  allowList 含本机 IP → 放行
+PASS  prompt 模式引擎发出询问
+PASS  prompt 允许后连接完成
+PASS  prompt 拒绝后连接被断开
+PASS  disallowAll 拒绝远程设备
+PASS  disallowAll 下 loopback 放行
+
+汇总: 8 通过, 0 失败
+
+--- [test_batch_new.mjs] ---
+PASS  Rewrite query-set: 请求 URL 追加参数
+PASS  正则锚定: 部分子串不再命中
+PASS  正则锚定: 整 URL 命中生效
+PASS  断点 Refuse 返回自定义 429
+PASS  断点 retarget: URL 改写转发到 /data
+PASS  脚本 onConnect: 上游重定向
+PASS  WS 消息钩子: 组帧重写生效
+PASS  DNS override 域名目标(-> localhost)
+PASS  Compose 超时: 300ms 中止 /slowly(1.5s)
+
+汇总: 9 通过, 0 失败
+[step] pre-1
+[step] setRules
+[step] req1
+[fixture] connection from 127.0.0.1 9288
+[fixture] request GET /qtest?marker=xyz-123
+[step] req1 done
+[step] setRules
+[fixture] connection from 127.0.0.1 9289
+[fixture] request GET /x/old
+[step] setRules
+[fixture] connection from 127.0.0.1 9290
+[fixture] request GET /data
+[step] setRules
+[fixture] connection from 127.0.0.1 9291
+[fixture] request GET /onconnect-test
+[step] setRules
+[fixture] connection from 127.0.0.1 9292
+[step] setRules
+[fixture] connection from 127.0.0.1 9294
+[fixture] request GET /data
+[fixture] connection from 127.0.0.1 9295
+[fixture] request GET /slowly
+
+--- [test_big_body.mjs] ---
+PASS  流式路径: 12MiB 请求体完整到达上游
+PASS  流式路径: 捕获 bodySize=完整长度(存储截帽)
+PASS  缓冲路径: 12MiB 请求体完整到达上游
+PASS  缓冲路径: 捕获 bodySize=完整长度(存储截帽)
+
+汇总: 4 通过, 0 失败
+
+--- [test_chlz.mjs] ---
+PASS  CHLZ 解析成功(坏条目静默跳过)
+PASS  method/path 来自 firstLine
+PASS  scheme/host/port
+PASS  headers 解析
+PASS  请求体 base64
+PASS  响应 status/body
+PASS  startedAt 来自 times.start
+PASS  contentType 从响应头取
+PASS  deflate 条目解压
+PASS  zip-slip 路径拒绝(../)
+PASS  zip-slip 盘符拒绝
+
+汇总: 11 通过, 0 失败
+
+--- [test_cli.mjs] ---
+PASS  握手文件存在
+PASS  握手文件含 port/token/pid
+PASS  端口在 49152-65535
+PASS  非 POST → 405 文案
+PASS  错误路径 → 404
+PASS  无 token → 401
+PASS  错 token → 401
+PASS  超过 1MB → 413
+PASS  坏 JSON → 400
+PASS  缺 command → 400
+PASS  handler 抛错 → 500 Internal error
+PASS  export_config 分发 + 写文件
+PASS  参数透传(mode)
+PASS  toggle_tool 分发
+PASS  quit_app 分发
+PASS  stop() 删除握手文件
+
+汇总: 16 通过, 0 失败
+
+--- [test_curl_parse.mjs] ---
+PASS  Charles 检测(--data-binary+--compressed)
+PASS  非 Charles 检测为否
+PASS  Charles 转换去掉注释行 + --data-raw
+PASS  Charles 完整解析 method/url
+PASS  Charles 完整解析 header
+PASS  Charles body(经 --data-binary→--data-raw)
+PASS  常规解析 method/url/headers
+PASS  常规解析 body
+PASS  -d 隐含 POST
+PASS  -G + -d → GET
+PASS  -u → Basic Authorization
+PASS  --data-urlencode 编码
+PASS  换行续行 + 双引号 header
+PASS  非 cURL 报错
+PASS  无 URL 报错
+PASS  PowerShell curl.exe + 反引号续行
+PASS  PowerShell 双引号头
+PASS  PowerShell 转义 body
+
+汇总: 18 通过, 0 失败
+
+--- [test_custom_certs.mjs] ---
+PASS  自定义 host 证书被原样呈现
+PASS  自定义根 CA 签发叶子证书
+PASS  清除自定义根后回到默认 CA
+
+汇总: 3 通过, 0 失败
+
+--- [test_filter_search.mjs] ---
+PASS  body contains 命中 /api/1
+PASS  body contains 无命中
+PASS  query.session=abc123 命中 /api/2
+PASS  header.x-custom contains secret 命中 /api/3
+PASS  header.host= 全部命中(3 条)
+
+汇总: 5 通过, 0 失败
+
+--- [test_jq.mjs] ---
+PASS  identity .
+PASS  field .n
+PASS  deep field .store.name
+PASS  missing field -> null
+PASS  index .["n"]
+PASS  iterate .store.book[]
+PASS  slice .n[0:2] on array
+PASS  optional ? on number swallows error
+PASS  error without ? on number
+PASS  pipe
+PASS  comma
+PASS  alternative //
+PASS  alternative passes truthy
+PASS  recursive descent ..
+PASS  array construction
+PASS  object construction
+PASS  object shorthand {n}
+PASS  negation
+PASS  compare <
+PASS  ==
+PASS  !=
+PASS  and/or
+PASS  arith +
+PASS  arith %
+PASS  string concat
+PASS  length
+PASS  keys
+PASS  has
+PASS  map
+PASS  select
+PASS  to_entries/from_entries roundtrip
+PASS  with_entries
+PASS  add
+PASS  any/all
+PASS  flatten
+PASS  range
+PASS  floor/sqrt
+PASS  tonumber/tostring/type
+PASS  sort/unique/reverse
+PASS  sort_by
+PASS  min/max/min_by/max_by
+PASS  contains
+PASS  startswith/endswith
+PASS  type filters
+PASS  error() -> Proxyman message
+PASS  unknown function error
+PASS  empty output -> Proxyman message
+PASS  if not supported (Proxyman parity)
+PASS  string interpolation rejected (Proxyman parity)
+PASS  real-world query
+
+汇总: 50 通过, 0 失败
+
+--- [test_mitm_ws.mjs] ---
+PASS  HTTP 经代理 + DNS Override
+PASS  HTTPS MITM 解密(SNI+动态证书)
+PASS  Map Local 返回本地文件内容
+PASS  Block 规则返回 403
+PASS  引擎捕获 HTTPS 明文行(200)
+PASS  WebSocket 经代理回显
+PASS  WS 帧被捕获
+
+汇总: 7 通过, 0 失败
+
+--- [test_openapi.mjs] ---
+PASS  两个 host 分组
+PASS  openapi 版本字段
+PASS  servers 两条
+PASS  tags 按 host
+PASS  单 host 路径原样/多 host 前缀化
+PASS  POST operation + summary
+PASS  query 参数提取
+PASS  请求体 json schema
+PASS  响应 201 schema
+PASS  GET 无参操作 + 404
+PASS  数字段松散归一 {id}(不影响本例,纯存在性)
+PASS  YAML: openapi 行(版本字符串可能被引号包裹)
+PASS  YAML: 多 host 前缀路径
+PASS  YAML: 方法键
+PASS  YAML: 数字键引号安全(201)
+PASS  YAML: servers 块(URL 值可能被引号包裹)
+PASS  HTML: swagger-ui-dist@5 CDN css
+PASS  HTML: bundle js + SwaggerUIBundle
+PASS  HTML: 标题 API Documentation + 宽度 1460px
+PASS  HTML: spec 内嵌
+PASS  buildHostSpecs 每 host 独立文档
+PASS  每 host spec 的 servers 自指
+PASS  每 host spec 的 paths 无前缀
+PASS  目录名 <name>_MM_DD_YYYY_HH_mm_ss.folder
+
+汇总: 24 通过, 0 失败
+
+--- [test_protoschema.mjs] ---
+PASS  parse .proto
+PASS  decode entries (tags x2 -> 9)
+PASS  string id
+PASS  int32 quantity
+PASS  enum symbolic
+PASS  repeated string tags
+PASS  map entry decodes
+PASS  double amount
+PASS  nested message inner
+PASS  packed codes
+PASS  renderSchemaTree has names
+PASS  unknown field marked
+
+汇总: 12 通过, 0 失败
+
+--- [test_rp_ws.mjs] ---
+PASS  Reverse proxy WS 升级 + 回显
+PASS  Reverse proxy WS 帧被捕获(双向)
+
+汇总: 2 通过, 0 失败
+
+--- [test_rules_new.mjs] ---
+PASS  baseline /data 透传
+PASS  Redirect 规则本地 302
+PASS  Rewrite: 请求头注入(+回显 body 被同一规则替换)
+PASS  Rewrite: 响应 body 替换
+PASS  Rewrite: 响应头设置
+PASS  Abort: drop 掐断连接
+PASS  Abort: refuse 502
+PASS  Network Conditions: latency 400ms 生效
+PASS  正则规则匹配(isRegex)
+PASS  capture: timing 记录了 DNS/处理/TTFB 阶段
+
+汇总: 10 通过, 0 失败
+
+--- [test_script_globals.mjs] ---
+PASS  @libs/base64 require + setHeader
+PASS  @libs/hashes md5
+PASS  ctx.request.queries
+PASS  sharedState persists
+PASS  atob global
+PASS  async hook ran (sleep)
+PASS  Proxyman onRequest 别名生效
+PASS  ctx.request.json() 解析成功
+PASS  json() 读改写回 body 上游收到
+
+汇总: 9 通过, 0 失败
+
+--- [test_script_pm.mjs] ---
+PASS  onRequest typed body 对象读改写回
+PASS  response.bodyFilePath 本地文件作为响应体
+PASS  onRequest scheme/host/port 重定向上游
+PASS  沙箱 axios.post 发出 webhook
+PASS  onWebsocket message.data 修改后回客户端
+PASS  onWebsocket return null 丢弃消息(服务端未收到)
+PASS  sendToClient 注入伪回复+原消息被丢弃
+PASS  WS 连接 A 第 1 条消息仍存活
+PASS  abort() 第 2 条消息后关闭连接
+PASS  新连接重新计数(每连接顶层作用域)
+PASS  response.customPreviewerTabs landed on the captured transaction
+
+汇总: 11 通过, 0 失败
+
+--- [test_socks.mjs] ---
+PASS  greeting 回复 05 00
+PASS  CONNECT 回复 05 00
+PASS  IPv4 目标解析
+PASS  leftover 透传
+PASS  域名目标解析
+PASS  无 no-auth → 05 FF
+PASS  非 CONNECT → 05 07
+PASS  版本 4 → 无回复断开
+PASS  未知 atyp → 05 08
+PASS  stop() 关闭监听
+
+汇总: 10 通过, 0 失败
+
+--- [test_socks_pipeline.mjs] ---
+PASS  SOCKS5 握手 + 经隧道 HTTP 200
+PASS  捕获行 scheme=socks
+PASS  捕获行目标正确
+PASS  无 text/event-stream 误标遗留(scheme 集合干净)
+
+汇总: 4 通过, 0 失败
+
+--- [test_streaming_order.mjs] ---
+PASS  用例A(限速2MiB流): 总字节数一致
+PASS  用例A(限速2MiB流): 收到的字节序严格递增(序列标记扫描)
+PASS  用例A(限速2MiB流): 内容逐字节一致
+PASS  用例A: 限速生效(耗时>=300ms)
+PASS  用例A: 捕获行 bodySize=完整长度
+PASS  用例B(不限速5MiB流): 总字节数一致
+PASS  用例B(不限速5MiB流): 收到的字节序严格递增(序列标记扫描)
+PASS  用例B(不限速5MiB流): 内容逐字节一致
+PASS  用例C: 慢客户端期间 RSS 增长有界(<150MiB)
+PASS  用例C(慢客户端恢复后): 总字节数一致
+PASS  用例C(慢客户端恢复后): 收到的字节序严格递增(序列标记扫描)
+PASS  用例C(慢客户端恢复后): 内容逐字节一致
+PASS  用例D(h2 MITM 限速流): 总字节数一致
+PASS  用例D(h2 MITM 限速流): 收到的字节序严格递增(序列标记扫描)
+PASS  用例D(h2 MITM 限速流): 内容逐字节一致
+PASS  用例D: 客户端腿以 h2 协商(request.httpVersion=2.0)
+
+汇总: 16 通过, 0 失败
+
+=== 汇总 ===
+套件                        结果    断言             耗时
+--------------------------------------------------------------------
+test_access_control.mjs   PASS    8 passed / 0 failed  189ms
+test_batch_new.mjs        PASS    9 passed / 0 failed  541ms
+test_big_body.mjs         PASS    4 passed / 0 failed  405ms
+test_chlz.mjs             PASS    11 passed / 0 failed  93ms
+test_cli.mjs              PASS    16 passed / 0 failed  187ms
+test_curl_parse.mjs       PASS    18 passed / 0 failed  105ms
+test_custom_certs.mjs     PASS    3 passed / 0 failed  494ms
+test_filter_search.mjs    PASS    5 passed / 0 failed  230ms
+test_jq.mjs               PASS    50 passed / 0 failed  133ms
+test_mitm_ws.mjs          PASS    7 passed / 0 failed  346ms
+test_openapi.mjs          PASS    24 passed / 0 failed  115ms
+test_protoschema.mjs      PASS    12 passed / 0 failed  119ms
+test_rp_ws.mjs            PASS    2 passed / 0 failed  228ms
+test_rules_new.mjs        PASS    10 passed / 0 failed  607ms
+test_script_globals.mjs   PASS    9 passed / 0 failed  219ms
+test_script_pm.mjs        PASS    11 passed / 0 failed  1.74s
+test_socks.mjs            PASS    10 passed / 0 failed  630ms
+test_socks_pipeline.mjs   PASS    4 passed / 0 failed  250ms
+test_streaming_order.mjs  PASS    16 passed / 0 failed  9.00s
+--------------------------------------------------------------------
+19 套件: 19 PASS, 0 FAIL
+总断言: 229 passed / 0 failed（解析自各脚本输出）
+总耗时: 15.62s
+
+=== manual（未自动运行）===
+- test_loopback.py: manual（需运行中的 App 监听 9090）: npm run test:loopback
+- verify_streaming.mjs: manual（需运行中的 App 监听 9090）: node Scripts/verify_streaming.mjs

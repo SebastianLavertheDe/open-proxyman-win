@@ -1,0 +1,177 @@
+/* Context menu — aligned with the upstream radix ContextMenu visuals:
+   w-72 (288px) default, 28px items, 13px font, ns-selected hover
+   (soft blue bg + deep blue text, NOT solid blue/white), right-aligned gray
+   Shortcut, leading checkbox / 12px color swatch, nested sub with arrow,
+   fadeIn/zoom-in-95 open animation (gap_visual P1-8 keyframes). */
+
+.ctx-menu {
+  position: fixed;
+  z-index: 1000;
+  background: var(--bg-1, #fff);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
+  padding: 4px;
+  animation: ctx-zoom-in 120ms ease;
+  user-select: none;
+}
+.dark .ctx-menu {
+  background: var(--bg-1, #1c2021);
+  border-color: var(--line);
+}
+
+@keyframes ctx-zoom-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes ctx-fade-out {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+}
+.ctx-menu.ctx-closing {
+  animation: ctx-fade-out 90ms ease forwards;
+}
+
+/* submenu positioning (absolute, opens on the right; .flip-left mirrors it) */
+.ctx-sub {
+  position: absolute;
+  left: 100%;
+  top: -5px;
+  display: none;
+}
+.ctx-sub.flip-left {
+  left: auto;
+  right: 100%;
+}
+.ctx-subwrap {
+  position: relative;
+}
+.ctx-subwrap:hover > .ctx-sub {
+  display: block;
+}
+
+.ctx-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 5px;
+  font-size: 13px;
+  color: var(--text);
+  cursor: default;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.ctx-item:hover {
+  background: var(--ns-selected-bg);
+  color: var(--ns-selected-text);
+}
+.ctx-item.disabled {
+  color: var(--text-tertiary);
+  pointer-events: none;
+}
+.ctx-item.danger {
+  color: var(--danger, #d33d3d);
+}
+.ctx-item.danger:hover {
+  background: var(--ns-selected-bg);
+  color: var(--danger, #d33d3d);
+}
+/* radix ItemInset: label aligns with checkbox items' text column */
+.ctx-item.inset {
+  padding-left: 32px;
+}
+
+.ctx-check {
+  width: 14px;
+  flex: none;
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.ctx-icon {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.85;
+}
+.ctx-icon svg {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* Highlight submenu color dot (upstream: 12px round swatch) */
+.ctx-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex: none;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+}
+.dark .ctx-swatch {
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.ctx-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ctx-shortcut {
+  margin-left: auto;
+  padding-left: 20px;
+  color: var(--text-muted, var(--text-secondary));
+  font-size: 11px;
+  letter-spacing: 0.3px;
+  flex: none;
+}
+.ctx-item:hover .ctx-shortcut {
+  color: inherit;
+  opacity: 0.75;
+}
+
+.ctx-arrow {
+  margin-left: auto;
+  padding-left: 14px;
+  font-size: 10px;
+  opacity: 0.7;
+  flex: none;
+}
+
+.ctx-sep {
+  height: 1px;
+  background: var(--line-soft);
+  margin: 4px 8px;
+}
+
+.ctx-menu-header {
+  padding: 5px 10px 3px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: default;
+  user-select: none;
+}

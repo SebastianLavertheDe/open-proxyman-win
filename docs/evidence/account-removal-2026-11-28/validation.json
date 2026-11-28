@@ -1,0 +1,82 @@
+{
+  "date": "2026-11-28",
+  "timezone": "Asia/Shanghai",
+  "generatedAt": "2026-11-28T04:51:45.409Z",
+  "scope": "Remove GitHub authorization/Gist publishing and Workspace login/online sharing at user request",
+  "removed": [
+    "GitHub settings and OAuth/Device Flow handlers",
+    "Gist publishing command, context menu, settings and supporting utilities",
+    "Workspace login, online sharing, Tools manager, renderer events and preload/IPC methods",
+    "Bundled Workspace reference server and its tests",
+    "Retired account-specific translations and styles"
+  ],
+  "migration": {
+    "github": "Discard legacy client ID, token (plaintext/encrypted), user and Gist preferences on config load/save and live settings apply; no decryption.",
+    "workspace": "Delete storage/workspace-auth.json when the application profile is initialized.",
+    "preserved": [
+      "Other settings and proxy rules",
+      "Local capture and export files",
+      "Local workspace tabs",
+      "Existing remote Gists and externally hosted shares"
+    ]
+  },
+  "checks": [
+    {
+      "command": "npm run typecheck",
+      "status": "passed",
+      "exitCode": 0
+    },
+    {
+      "command": "npm run build",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Existing api.ts static/dynamic import warning remains."
+    },
+    {
+      "command": "npm run test:unit -- --reporter=default --reporter=json --outputFile=_re_work/account-removal-2026-11-28/unit-tests.json",
+      "status": "passed",
+      "exitCode": 0,
+      "testFiles": 40,
+      "total": 621,
+      "passed": 621,
+      "failed": 0,
+      "skipped": 0,
+      "evidence": "unit-tests.json",
+      "notes": "Three retired feature tests removed. Existing credentials test replaced by real on-disk migration/remnant cleanup and capture preservation regression."
+    },
+    {
+      "command": "node Scripts/test_functional_ui.mjs",
+      "status": "passed",
+      "exitCode": 0,
+      "checks": [
+        "MCP settings and IPC return usable bridge configuration without starting capture",
+        "Retired account pages and preload APIs are absent",
+        "Account sharing controls and settings search results are removed while local Tools remain available",
+        "SSL app exclusion controls are separated from app inclusion"
+      ],
+      "evidence": "gui-result.json"
+    },
+    {
+      "command": "node Scripts/test_p2_ui.mjs",
+      "status": "passed",
+      "exitCode": 0,
+      "evidence": "p2-result.json",
+      "notes": "Local menus, tabs, split, settings, Compose multipart/WebSocket, scripting, update and opt-in diagnostics regression; retired Workspace service checks removed."
+    },
+    {
+      "command": "node --check Scripts/fixtures/functional-ui.cjs; node --check Scripts/fixtures/p2-ui.cjs",
+      "status": "passed",
+      "exitCode": 0
+    },
+    {
+      "command": "Runtime source scan for retired IPC, GitHub account API endpoints, sharing events, palette commands and management entry",
+      "status": "passed",
+      "matches": []
+    }
+  ],
+  "application": "Development production build rebuilt; running user application must be restarted to load the updated code and migrate its profile.",
+  "limitations": [
+    "Packaged installer not rebuilt or tested",
+    "Previously issued remote authorizations are not revoked by local data cleanup"
+  ]
+}

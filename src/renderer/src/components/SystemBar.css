@@ -1,0 +1,270 @@
+/* =====================================================================
+   SystemBar styles — spec tokens.md §4 / interactions.md §5.
+   h-11 (44px) grid `minmax(0,1fr) auto minmax(0,1fr)`, gap 12px,
+   bg background-topbar, 1px bottom border, padding 0 16px.
+   ===================================================================== */
+
+.systembar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  height: 44px;
+  padding: 0 16px;
+  background: hsl(var(--background-topbar));
+  border-bottom: 1px solid hsl(var(--border));
+  flex-shrink: 0;
+  user-select: none;
+}
+
+/* ---------- shared icon button (32x28) ---------- */
+
+.systembar-left,
+.systembar-right {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.systembar-left {
+  min-width: 0;
+  justify-self: start;
+}
+.systembar-right {
+  min-width: 0;
+  justify-self: end;
+  gap: 4px;
+}
+
+.systembar-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 28px;
+  border-radius: 6px;
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+.systembar-btn:hover:not(:disabled) {
+  background: var(--ns-selected-bg);
+  color: var(--text);
+}
+.systembar-btn.active {
+  background: var(--ns-selected-bg);
+  color: var(--selection);
+}
+.systembar-btn.active:hover:not(:disabled) {
+  color: var(--selection);
+}
+.systembar-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* ---------- center: status pill ---------- */
+
+.systembar-center {
+  justify-self: center;
+  position: relative;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.systembar-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  max-width: min(100vw - 12rem, 56rem);
+  border-radius: 8px;
+  background: hsl(var(--background-system-bar));
+  padding: 0 12px;
+  cursor: pointer;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.systembar-pill-text {
+  font-size: 12px;
+  color: hsl(var(--muted-foreground));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.systembar-pill-host {
+  font-family: 'SF-Pro-SemiBold', var(--font-ui);
+  color: hsl(var(--gray-text));
+}
+
+/* ---------- LED (three-state, spec hexes via --led-* tokens) ---------- */
+
+.systembar-led {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border: 1px solid transparent;
+}
+.systembar-led-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+.systembar-led.green {
+  border-color: var(--led-green-ring);
+  background: var(--led-green-halo);
+}
+.systembar-led.green .systembar-led-dot {
+  background: var(--led-green);
+  box-shadow: 0 0 6px 1px rgba(74, 222, 128, 0.55);
+}
+.systembar-led.orange {
+  border-color: var(--led-orange-ring);
+  background: var(--led-orange-halo);
+}
+.systembar-led.orange .systembar-led-dot {
+  background: var(--led-orange);
+  box-shadow: 0 0 6px 1px rgba(251, 146, 60, 0.55);
+}
+.systembar-led.red {
+  border-color: var(--led-red-ring);
+  background: var(--led-red-halo);
+}
+.systembar-led.red .systembar-led-dot {
+  background: var(--led-red);
+  box-shadow: 0 0 6px 1px rgba(248, 113, 113, 0.55);
+}
+html.dark .systembar-led.green .systembar-led-dot {
+  box-shadow: 0 0 6px 1px rgba(74, 222, 128, 0.45);
+}
+html.dark .systembar-led.orange .systembar-led-dot {
+  box-shadow: 0 0 6px 1px rgba(251, 146, 60, 0.45);
+}
+html.dark .systembar-led.red .systembar-led-dot {
+  box-shadow: 0 0 6px 1px rgba(248, 113, 113, 0.45);
+}
+
+/* ---------- pill-side badges ---------- */
+
+.systembar-badge-updates {
+  height: 16px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: #000;
+  color: #fff;
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.systembar-badge-updates:hover {
+  background: #2a2a2a;
+}
+html.dark .systembar-badge-updates:hover {
+  background: #333;
+}
+
+.systembar-badge-cert {
+  display: inline-flex;
+  align-items: center;
+  color: #d33d3d;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+/* ---------- Proxy Information popover ---------- */
+
+.systembar-popover {
+  position: absolute;
+  top: calc(100% + 8px); /* sideOffset 8 */
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 300px;
+  border-radius: 12px;
+  padding: 16px;
+  background: hsl(var(--popover));
+  color: hsl(var(--popover-foreground));
+  border: 1px solid var(--line);
+  box-shadow:
+    0 10px 38px -10px rgba(22, 23, 24, 0.35),
+    0 10px 20px -15px rgba(22, 23, 24, 0.2);
+  z-index: 500;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.systembar-popover-title {
+  font-family: 'SF-Pro-SemiBold', var(--font-ui);
+  font-size: 13px;
+  margin-bottom: 4px;
+}
+.systembar-popover-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  line-height: 20px;
+}
+.systembar-popover-label {
+  width: 92px;
+  flex-shrink: 0;
+  color: hsl(var(--muted-foreground));
+}
+.systembar-popover-row code {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+.systembar-popover-on {
+  color: var(--method-get);
+}
+.systembar-popover-off {
+  color: var(--text-tertiary);
+}
+.systembar-popover-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-soft);
+}
+.systembar-popover-btn {
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+.systembar-popover-btn:hover {
+  background: var(--ns-selected-bg);
+  color: var(--text);
+}
+
+/* ---------- right column badges ---------- */
+
+.systembar-os-badge {
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 4px;
+  background: rgba(250, 204, 21, 0.15);
+  color: #a16207;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+html.dark .systembar-os-badge {
+  color: #fbbf24;
+}
+
+.systembar-btn {background:var(--bg-group);width:40px;height:30px}.systembar-left {gap:8px}.systembar-btn svg {width:18px;height:18px}.systembar-btn.active {background:var(--ns-selected-bg)}

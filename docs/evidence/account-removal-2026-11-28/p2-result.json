@@ -1,0 +1,20 @@
+{
+  "menus": [
+    "filter save rename Esc; split independent filter; breakpoint workspace tab; sidebar keyboard",
+    "Tools/No caching",
+    "No Caching shortcut and menu toggle the actual tool state",
+    "OpenProxyman/Settings...",
+    "Tools/Compose Request..."
+  ],
+  "settings": [
+    "restore layout, persist mutually exclusive panels, SystemBar controls, proxy badge, >100 domains",
+    "advanced proxy fields/Done, SOCKS auto port, Android ADB setup, SSL exclude table"
+  ],
+  "network": [
+    "real version manifest; no reporting without consent; opted-in report reaches local endpoint",
+    "Compose Multipart sends Unicode MIME fields; WebSocket UI connects, sends, receives and pings the real server",
+    "Scripting More/system logs/template no-results; reset shared state worker RPC"
+  ],
+  "errors": [],
+  "lastAction": "document.querySelectorAll(\".modal-panel\").length"
+}

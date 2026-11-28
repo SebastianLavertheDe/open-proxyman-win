@@ -1,0 +1,133 @@
+.ws-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.ws-list {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.ws-cols {
+  display: flex;
+  height: 30px;
+  background: var(--bg-group);
+  border-bottom: 1px solid var(--line-soft);
+  flex-shrink: 0;
+}
+.ws-col {
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.ws-rows {
+  flex: 1;
+  overflow: auto;
+}
+
+.ws-row {
+  display: flex;
+  height: 24px;
+  align-items: center;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 11px;
+  cursor: pointer;
+}
+.ws-row:hover {
+  background: var(--row-hover);
+}
+.ws-row.selected {
+  background: var(--accent);
+  color: #fff;
+}
+
+.ws-dir.send { color: var(--method-post); font-weight: 600; }
+.ws-dir.receive { color: var(--method-get); font-weight: 600; }
+.ws-row.selected .ws-dir,
+.ws-row.selected .ws-op,
+.ws-row.selected .ws-size { color: #fff; }
+
+.ws-op,
+.ws-size {
+  color: var(--text-secondary);
+}
+
+.ws-preview {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-right: 10px;
+  color: var(--json-string);
+  user-select: text;
+}
+
+.ws-empty {
+  padding: 16px;
+  color: var(--text-tertiary);
+}
+
+.ws-detail {
+  height: 45%;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+}
+.ws-detail-header {
+  padding: 5px 10px;
+  font-size: 11px;
+  color: var(--text-secondary);
+  background: var(--bg-group);
+  border-bottom: 1px solid var(--line-soft);
+}
+.ws-frame-body {
+  flex: 1;
+  overflow: auto;
+  margin: 0;
+  padding: 10px 12px;
+  font-size: 11.5px;
+  white-space: pre-wrap;
+  word-break: break-all;
+  user-select: text;
+  color: var(--text);
+}
+
+.ws-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+}
+.ws-toolbar { flex-wrap: wrap; gap: 6px; }
+.ws-toolbar label { font-size: 11px; }
+.ws-preview-tabs { display: flex; flex-wrap: wrap; padding: 5px; gap: 4px; }
+.ws-tree { min-height: 0; overflow: auto; flex: 1; }
+
+.ws-filters {
+  display: flex;
+  gap: 4px;
+}
+
+.ws-filter-btn {
+  border: 1px solid var(--border);
+  background: var(--bg-2);
+  color: var(--text);
+  border-radius: 4px;
+  padding: 2px 10px;
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.ws-filter-btn.active {
+  background: var(--accent, #4a90e2);
+  color: #fff;
+  border-color: var(--accent, #4a90e2);
+}

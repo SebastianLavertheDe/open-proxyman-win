@@ -1,0 +1,87 @@
+/* =====================================================================
+   TitleBar styles — frameless window chrome (spec §1).
+   Bar: h-7 = 28px, bg hsl(var(--background-topbar)), drag region.
+   Window controls: standard Windows 46x28; close hover #dc2626
+   (upstream hover:bg-red-600), others hover hsl(var(--background-resizer)).
+   ===================================================================== */
+
+.titlebar {
+  display: flex;
+  height: 28px;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  background: hsl(var(--background-topbar));
+  -webkit-app-region: drag;
+  app-region: drag;
+  user-select: none;
+  flex: 0 0 28px;
+}
+
+.titlebar-left {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: 100%;
+}
+
+.titlebar-icon {
+  display: block;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-left: 8px;
+  margin-right: 4px;
+  color: hsl(var(--primary));
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+/* --------------------------- window controls ------------------------ */
+
+.titlebar-controls {
+  display: flex;
+  align-items: stretch;
+  height: 100%;
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+.window-btn {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: hsl(var(--foreground));
+  cursor: default;
+}
+
+.window-btn svg {
+  display: block;
+}
+
+.window-btn:hover {
+  background: hsl(var(--background-resizer));
+}
+
+.window-btn.close:hover {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.window-btn:active {
+  opacity: 0.8;
+}
+
+/* extra right widgets (badge + tool toggles), no-drag like the rest */
+.titlebar-extras {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  -webkit-app-region: no-drag;
+  margin-right: 6px;
+}

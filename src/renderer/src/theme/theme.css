@@ -1,0 +1,467 @@
+/* =====================================================================
+   Theme tokens — aligned 1:1 with Proxyman Windows v26.3.0 shipped CSS
+   (source of truth: _re_work/ui_spec/tokens.md, extracted from style.css
+   + runtime setProperty calls). Two channels, same as upstream:
+   1) CSS: `:root` (light) + bare `.dark` class override on <html>.
+   2) JS:  --tt-* (datagrid-equivalent, 8 vars) and --tab-system-bar-* (7)
+      injected by applyTheme() in App.tsx; :root/.dark carry the same
+      values as CSS fallbacks so styles work before JS runs.
+   Legacy project vars (--bg-*, --text-*, --line*, --selection ...) are
+   kept as an alias layer so existing component CSS keeps working; their
+   values are re-pointed to the Proxyman-exact palette.
+   ===================================================================== */
+
+/* ---------- Proxyman token table (HSL triplets, verbatim) ---------- */
+:root {
+  --background: 0 0% 100%;
+  --foreground: 222.2 84% 4.9%;
+  --card: 0 0% 100%;
+  --card-foreground: 222.2 84% 4.9%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 222.2 84% 4.9%;
+  --primary: 214 97% 45%;
+  --primary-foreground: 210 40% 98%;
+  --secondary: 210 40% 96.1%;
+  --secondary-foreground: 222.2 47.4% 11.2%;
+  --muted: 210 40% 96.1%;
+  --muted-foreground: 215.4 16.3% 46.9%;
+  --accent: 210 40% 96.1%;
+  --accent-soft: 360 1% 83%;
+  --accent-foreground: 222.2 47.4% 11.2%;
+  --destructive: 0 84.2% 60.2%;
+  --destructive-foreground: 210 40% 98%;
+  --warning: 45 93% 47%;
+  --warning-foreground: 26 83% 14%;
+  --border: 0 0% 85%;
+  --input: 214.3 31.8% 91.4%;
+  --ring: 221.2 83.2% 53.3%;
+  --radius: 0.5rem;
+  --text-badge: 0 0% 100%;
+  --black-text: 180 2% 17%;
+  --black-background: 0 0% 100%;
+  --gray-text: 100 1% 43%;
+  --background-dialog: 0 0% 96%;
+  --background-dialog-foreground: 0 0% 94%;
+  --background-topbar: 60 9% 98%;
+  --background-system-bar: 120 6% 93%;
+  --background-ghost-button: 180 3% 85%;
+  --background-settings: 0 0% 96%;
+  --background-resizer: 210 1% 87%;
+  --background-tree-label: 0 0% 91%;
+  --background-matching-rule: 0 0% 96%;
+  --background-textarea: 0 0% 100%;
+  --background-toolbar: 120 3% 93%;
+  --background-black-white: #2a2a2a;
+  --background-blue-light: 219 100% 96%;
+  --settings-shell: 0 0% 96%;
+  --settings-sidebar: 0 0% 94%;
+  --settings-content: 0 0% 97%;
+  --settings-surface: 0 0% 98%;
+  --settings-input: 0 0% 100%;
+  --settings-hover: 0 0% 91%;
+  --settings-active: 0 0% 87%;
+  --settings-accent: 27 100% 50%;
+  --settings-badge: 5 89% 58%;
+  --settings-badge-surface: 8 100% 96%;
+  --settings-badge-border: 8 88% 84%;
+  --settings-badge-text: 6 72% 44%;
+  --row-even: 0 0% 100%;
+  --row-old: 240 0% 96%;
+  --surface-1000: 300 11% 96%;
+  --surface-950: 0 0% 96%;
+  --surface-900: 0 0% 94.1%;
+  --surface-850: 60 8.3% 98%;
+  --surface-800: 120 20% 99%;
+  --surface-700: 0 0% 100%;
+  --surface-600: 0 0% 88%;
+  --outline: 0 0% 100%;
+  --resizer-bg-color: #dbdcdb;
+  --input-accent-color: #5c5c5c;
+  --palette-item-bg: #e5e5e5;
+  --palette-ios: #e3f2fd;
+  --palette-android: #316139;
+  --palette-terminal: #f3e5f5;
+  --palette-nodejs: #e0f2f1;
+  --palette-golang: #e1f5fe;
+  --palette-python: #fff9c4;
+  --palette-ruby: #ffebee;
+  --palette-browser: #fff3e0;
+  --palette-compose: #fce4ec;
+  --palette-debugging: #f3e5f5;
+  --palette-reset: #ffebee;
+  --palette-copy: #e8f5e9;
+  --palette-export: #fff9c4;
+  --palette-setup: #e3f2fd;
+  --palette-filter-tag: #e6ecfa;
+  --palette-background-dialog: #e4e4e4;
+  --vscode-sash-size: 4px;
+
+  /* JS-injected channel: datagrid-equivalent (CSS fallback = same values) */
+  --tt-header-bg: #fcfcfc;
+  --tt-header-color: inherit;
+  --tt-row-odd-bg: #f5f5f5;
+  --tt-row-even-bg: inherit;
+  --tt-row-color: inherit;
+  --tt-hover-bg: rgba(1, 99, 225, 0.2);
+  --tt-root-bg: #ffffff;
+  --tt-sort-icon-color: inherit;
+
+  /* JS-injected channel: workspace tab bar (upstream key names) */
+  --tab-system-bar-bg-selected: #ffffff;
+  --tab-system-bar-bg: #e6e6e6;
+  --tab-system-bar-hover: #d6d6d6;
+  --tab-system-bar-selected-border: #c5c5c5;
+  --tab-system-bar-divider: #cccccc;
+  --tab-system-bar-color: #252525;
+  --tab-system-bar-color-inactive: #626262;
+}
+
+.dark {
+  --background: 160 2% 30%;
+  --foreground: 210 40% 95%;
+  --card: 222.2 84% 10%;
+  --card-foreground: 210 40% 95%;
+  --popover: 216 6% 15%;
+  --popover-foreground: 210 40% 95%;
+  --primary: 214 100% 41%;
+  --primary-foreground: 222.2 47.4% 11.2%;
+  --secondary: 217.2 32.6% 17.5%;
+  --secondary-foreground: 210 40% 95%;
+  --muted: 217.2 32.6% 17.5%;
+  --muted-foreground: 0 0% 62%;
+  --accent: 193 4% 49%;
+  --accent-soft: 210 3% 30%;
+  --accent-foreground: 210 40% 95%;
+  --destructive: 0 45% 30.6%;
+  --destructive-foreground: 210 40% 95%;
+  --warning: 43 96% 56%;
+  --warning-foreground: 0 0% 9%;
+  --border: 160 2% 30%;
+  --input: 217.2 32.6% 17.5%;
+  --ring: 224.3 76.3% 48%;
+  --text-badge: 242 6% 9%;
+  --black-text: 0 0% 92%;
+  --black-background: 0 0% 12%;
+  --gray-text: 216 4% 78%;
+  --background-dialog: 192 8% 12%;
+  --background-dialog-foreground: 0 0% 18%;
+  --background-topbar: 210 5% 15%;
+  --background-system-bar: 216 3% 29%;
+  --background-ghost-button: 228 4% 53%;
+  --background-settings: 0 0% 16%;
+  --background-resizer: 160 2% 30%;
+  --background-tree-label: 195 4% 19%;
+  --background-matching-rule: 0 0% 18%;
+  --background-textarea: 0 0% 12%;
+  --background-toolbar: 216 5% 20%;
+  --background-black-white: #e2e2e2;
+  --background-blue-light: 218 30% 17%;
+  --settings-shell: 0 0% 12%;
+  --settings-sidebar: 0 0% 10%;
+  --settings-content: 0 0% 12%;
+  --settings-surface: 0 0% 14%;
+  --settings-input: 0 0% 18%;
+  --settings-hover: 0 0% 17%;
+  --settings-active: 0 0% 18%;
+  --settings-accent: 27 100% 55%;
+  --settings-badge: 5 89% 62%;
+  --settings-badge-surface: 6 40% 23%;
+  --settings-badge-border: 6 44% 34%;
+  --settings-badge-text: 9 100% 81%;
+  --row-even: 180 3% 12%;
+  --row-old: 220 7% 16%;
+  --surface-1000: 220 6% 9%;
+  --surface-950: 0 0% 16%;
+  --surface-900: 192 8% 12%;
+  --surface-850: 220 5.3% 15.5%;
+  --surface-800: 210 8% 15.3%;
+  --surface-700: 192 8% 12%;
+  --surface-600: 195 4% 19%;
+  --background-outline-blue: #1f293a; /* dark-only token, upstream */
+  --outline: 0 0% 40%;
+  --resizer-bg-color: #333537;
+  --palette-item-bg: #28282a;
+  --palette-ios: #274268;
+  --palette-android: #2b3f2f;
+  --palette-terminal: #402a44;
+  --palette-nodejs: #29413d;
+  --palette-golang: #2e3f46;
+  --palette-python: #464029;
+  --palette-ruby: #482c2a;
+  --palette-browser: #463628;
+  --palette-compose: #492a2e;
+  --palette-debugging: #432b44;
+  --palette-reset: #482c2b;
+  --palette-copy: #293f2f;
+  --palette-export: #484128;
+  --palette-setup: #293648;
+  --palette-filter-tag: #253553;
+  --palette-background-dialog: #1c2021;
+
+  --tt-header-bg: #24272a;
+  --tt-header-color: #e0e0e0;
+  --tt-row-odd-bg: #262626;
+  --tt-row-even-bg: #2d2d2d;
+  --tt-row-color: #e0e0e0;
+  --tt-root-bg: #1c2021;
+  --tt-sort-icon-color: #e0e0e0;
+
+  --tab-system-bar-bg-selected: #484848;
+  --tab-system-bar-bg: #2b2b2b;
+  --tab-system-bar-hover: #3b3b3b;
+  --tab-system-bar-selected-border: #626262;
+  --tab-system-bar-divider: #363636;
+  --tab-system-bar-color: #eeeeee;
+  --tab-system-bar-color-inactive: #ababab;
+}
+
+/* ---------- Semantic badge palette (7 x border/bg/text, verbatim) ---------- */
+:root {
+  --badge-success-border: #9bd7aa;
+  --badge-success-bg: #eaf8ee;
+  --badge-success-text: #22863a;
+  --badge-info-border: #8cc4ff;
+  --badge-info-bg: #e9f3ff;
+  --badge-info-text: #0b78f2;
+  --badge-warning-border: #f1c36b;
+  --badge-warning-bg: #fff4de;
+  --badge-warning-text: #c77800;
+  --badge-accent-border: #86d5d1;
+  --badge-accent-bg: #e8fbfa;
+  --badge-accent-text: #1b8e87;
+  --badge-danger-border: #f2a6a6;
+  --badge-danger-bg: #ffeaea;
+  --badge-danger-text: #d33d3d;
+  --badge-pink-border: #f1a4c1;
+  --badge-pink-bg: #ffeff6;
+  --badge-pink-text: #d13f76;
+  /* neutral = border-border bg-backgroundTopbar text-muted-foreground */
+  --badge-neutral-border: #d9d9d9;
+  --badge-neutral-bg: #fafaf8;
+  --badge-neutral-text: #64748b;
+}
+.dark {
+  --badge-success-border: #2d7240;
+  --badge-success-bg: #173321;
+  --badge-success-text: #7be08f;
+  --badge-info-border: #23589d;
+  --badge-info-bg: #12283f;
+  --badge-info-text: #77b3ff;
+  --badge-warning-border: #83591d;
+  --badge-warning-bg: #352715;
+  --badge-warning-text: #ffcf76;
+  --badge-accent-border: #2a6f6a;
+  --badge-accent-bg: #17302f;
+  --badge-accent-text: #76dfda;
+  --badge-danger-border: #834141;
+  --badge-danger-bg: #381c1c;
+  --badge-danger-text: #ff8d8d;
+  --badge-pink-border: #7f3b59;
+  --badge-pink-bg: #381a27;
+  --badge-pink-text: #ff90b8;
+  --badge-neutral-border: #4b4e4d;
+  --badge-neutral-bg: #26282a;
+  --badge-neutral-text: #d6d9de;
+}
+
+/* ---------- Status LED (system bar pill, verbatim hexes) ---------- */
+:root {
+  --led-green: #4ade80;
+  --led-green-ring: #86efac;
+  --led-green-halo: #dcfce7;
+  --led-orange: #fb923c;
+  --led-orange-ring: #fdba74;
+  --led-orange-halo: #fee8d6;
+  --led-red: #f87171;
+  --led-red-ring: #fca5a5;
+  --led-red-halo: #fee2e2;
+}
+.dark {
+  --led-green-halo: rgba(74, 222, 128, 0.25);
+  --led-orange-halo: rgba(251, 146, 60, 0.25);
+  --led-red-halo: rgba(248, 113, 113, 0.25);
+}
+
+/* =====================================================================
+   Legacy alias layer (existing component CSS keeps consuming these).
+   Values re-pointed to Proxyman-exact palette; see tokens.md.
+   ===================================================================== */
+:root {
+  /* surfaces */
+  --bg-window: #ffffff;
+  --bg-sidebar: #f5f5f5;
+  --bg-table: #ffffff;
+  --bg-detail: #f4f4f4;
+  --bg-detail-topbar: #fafaf8;
+  --bg-pretty: #ffffff;
+  --bg-group: #fcfcfc;
+  --bg-toolbar: #ececec;
+  --bg-statusbar: #f5f4f5;
+
+  /* lines */
+  --line: #d9d9d9;
+  --line-soft: #e0e0e0;
+
+  /* text */
+  --text: #1c2127;
+  --text-secondary: #64748b;
+  --text-tertiary: #8d99ad;
+  --statusbar-text: #64748b;
+
+  /* selection / hover — upstream: #0059D1 both themes; hover rgba(1,99,225,.2) */
+  --selection: #0059d1;
+  --selection-text: #ffffff;
+  --row-hover: rgba(1, 99, 225, 0.2);
+  --row-hover-neutral: rgba(0, 0, 0, 0.045);
+
+  /* ns-selected menu/list selection (Blueprint-derived) */
+  --ns-selected-bg: #2d72d21a;
+  --ns-selected-text: #215db0;
+  --link: #215db0;
+
+  /* accents */
+  --accent: #215db0;
+  --accent-soft: #2d72d21a;
+
+  /* old-session rows */
+  --row-old: #f4f4f4;
+
+  /* highlight palette for rows — upstream 11 fixed Apple swatches (both themes) */
+  --hl-1: #ff453a; /* Red */
+  --hl-2: #ff9f0a; /* Orange */
+  --hl-3: #ffd60a; /* Yellow */
+  --hl-4: #30d158; /* Green */
+  --hl-5: #32d2e8; /* Teal */
+  --hl-6: #0a84ff; /* Blue */
+  --hl-7: #5e5ce6; /* Indigo */
+  --hl-8: #bf5af2; /* Purple */
+  --hl-9: #ff375f; /* Pink */
+  --hl-10: #ac8e68; /* Brown */
+  --hl-11: #98989d; /* Gray */
+
+  /* legacy aliases for vars still consumed by component CSS (Agent A will
+     migrate these call sites to the semantic badge triples) */
+  --hl-red: var(--hl-1);
+  --hl-yellow: var(--hl-3);
+  --hl-green: var(--hl-4);
+  --hl-blue: var(--hl-6);
+  --hl-purple: var(--hl-8);
+  --hl-gray: var(--hl-11);
+  --method-badge-bg: #e6e5e6;
+  --method-badge-text: #737373;
+  --connect-badge-bg: #316ed0;
+  --connect-badge-text: #ffffff;
+  --active-badge-bg: var(--badge-warning-bg);
+  --active-badge-text: var(--badge-warning-text);
+  --method-get: #22863a;
+  --method-post: #0b78f2;
+  --method-put: #c77800;
+  --method-delete: #d33d3d;
+  --method-patch: #1b8e87;
+  --method-head: #c77800;
+  --method-options: #d13f76;
+  --method-connect: #64748b;
+  --method-trace: #64748b;
+
+  /* status colors (legacy consumers) — re-pointed to semantic badge text colors */
+  --status-2xx: #22863a;
+  --status-3xx: #0b78f2;
+  --status-4xx: #c77800;
+  --status-5xx: #d33d3d;
+  --status-active: #c77800;
+
+  /* JSON highlight (legacy; kept) */
+  --json-key: #1565c0;
+  --json-string: #c13d2a;
+  --json-number: #aa78d0;
+  --json-bool: #fe9926;
+  --json-url: #990055;
+
+  /* fonts */
+  --font-ui: 'SF-Pro-Regular', 'Microsoft YaHei UI', 'Microsoft YaHei', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'SF-Mono-Regular', ui-monospace, Consolas, 'Courier New', monospace;
+  --font-size-list: 12px;
+  --font-size-detail: 12px;
+  --row-height: 24px;
+
+  /* -------- alias fixes for vars referenced but never defined (128 hits) */
+  --bg-1: var(--bg-window);
+  --bg-2: var(--bg-group);
+  --bg-subtle: var(--bg-group);
+  --border: var(--line);
+  --border-soft: var(--line-soft);
+  --border-faint: var(--line-soft);
+  --text-dim: var(--text-secondary);
+  --text-muted: var(--text-secondary);
+  --input-bg: var(--bg-table);
+  --danger: var(--badge-danger-text);
+}
+
+.dark {
+  --bg-window: #1c2021;
+  --bg-sidebar: #292929;
+  --bg-table: #1c2021;
+  --bg-detail: #1b1e1f;
+  --bg-detail-topbar: #252627;
+  --bg-pretty: #1e1e1e;
+  --bg-group: #24272a;
+  --bg-toolbar: #303136;
+  --bg-statusbar: #16171a;
+
+  --line: #4b4e4d;
+  --line-soft: #4a4f4d;
+
+  --text: #e0e0e0;
+  --text-secondary: #9e9e9e;
+  --text-tertiary: #737373;
+  --statusbar-text: #9e9e9e;
+
+  --selection: #0059d1; /* upstream: same in both themes */
+  --row-hover: rgba(1, 99, 225, 0.2);
+  --row-hover-neutral: rgba(255, 255, 255, 0.06);
+
+  --ns-selected-bg: #2d72d233;
+  --ns-selected-text: #8abbff;
+  --link: #8abbff;
+
+  --accent: #8abbff;
+  --accent-soft: #2d72d233;
+
+  --row-old: #272a2e;
+
+  --json-key: #86bfa3;
+  --json-string: #ff8170;
+  --json-number: #a89cf7;
+  --json-bool: #f174a8;
+  --json-url: #a89cf7;
+}
+
+/* ---------- Blueprint-style helpers ---------- */
+h1 {
+  font-family: 'SF-Pro-Bold', var(--font-ui);
+}
+h2 {
+  font-family: 'SF-Pro-SemiBold', var(--font-ui);
+}
+
+/* ns-selected: upstream menu/list selected state */
+.ns-selected {
+  background-color: var(--ns-selected-bg);
+  color: var(--ns-selected-text);
+}
+
+/* filter hit highlight (upstream .proxyman-filter-highlight) */
+.proxyman-filter-highlight {
+  background-color: #facc15a6;
+  border-radius: 2px;
+  color: inherit;
+}
+.dark .proxyman-filter-highlight {
+  background-color: #ca8a04bf;
+  color: #fff;
+}
+
+/* selection color */
+::selection {
+  background: #7dbcff99;
+}

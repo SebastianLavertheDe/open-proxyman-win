@@ -1,0 +1,102 @@
+{
+  "date": "2026-11-27",
+  "scope": "Synthetic fixtures; direct current-source CLI handler and RulesEngine calls. No system proxy changes, certificate installation, real traffic, user credentials or external writes.",
+  "probes": [
+    {
+      "id": "cli-har-fidelity",
+      "input": {
+        "method": "POST",
+        "version": "2.0",
+        "query": "x=1",
+        "requestBodyPresent": true,
+        "responseBodyPresent": true
+      },
+      "observed": {
+        "version": "HTTP/1.1",
+        "query": [],
+        "postData": null,
+        "responseText": null
+      }
+    },
+    {
+      "id": "cli-override-empty",
+      "input": "override mapLocal.nodes=[]",
+      "observed": {
+        "remainingMapLocalRules": 1
+      }
+    },
+    {
+      "id": "cli-ssl-entry-adapter",
+      "input": {
+        "name": "api.example.test",
+        "type": "DOMAIN",
+        "isEnabled": true
+      },
+      "observed": {
+        "storedEntry": {
+          "name": "api.example.test",
+          "type": "DOMAIN",
+          "isEnabled": true
+        },
+        "shouldIntercept": false
+      }
+    },
+    {
+      "id": "map-remote-extra-match-fields",
+      "input": {
+        "method": "POST",
+        "path": "/graphql",
+        "ruleExtraFields": {
+          "graphqlQueryName": "OnlyA",
+          "method": "GET"
+        }
+      },
+      "observed": {
+        "matched": true
+      }
+    },
+    {
+      "id": "script-context-and-order",
+      "input": "Two enabled matching onRequest scripts; POST https://example.test/api",
+      "observed": {
+        "headers": [
+          {
+            "name": "X-First",
+            "value": "yes"
+          },
+          {
+            "name": "X-Context",
+            "value": "{\"keys\":[\"environment\",\"log\",\"matchingMethod\",\"matchingRule\",\"scriptName\"],\"matchingRule\":\"*\",\"matchingMethod\":\"ANY\",\"hasFlow\":false,\"hasContextSharedState\":false}"
+          },
+          {
+            "name": "X-Second",
+            "value": "yes"
+          }
+        ],
+        "errors": []
+      }
+    },
+    {
+      "id": "script-json-body-inplace",
+      "input": {
+        "body": "{\"ok\":true}",
+        "script": "request.body.changed=true; return request;"
+      },
+      "observed": {
+        "body": "{\"ok\":true}",
+        "errors": []
+      }
+    },
+    {
+      "id": "script-json-large-integer",
+      "input": {
+        "body": "{\"id\":9007199254740993}",
+        "script": "const b=request.body; b.changed=true; request.body=b; return request;"
+      },
+      "observed": {
+        "body": "{\"id\":9007199254740992,\"changed\":true}",
+        "errors": []
+      }
+    }
+  ]
+}

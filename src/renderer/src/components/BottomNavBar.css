@@ -1,0 +1,195 @@
+/* =====================================================================
+   BottomNavBar styles — spec §4.4 (gap G24 / G42 / G43).
+   h-10 (40px) flex bar on the surface-1000 token, top border.
+   Left: Clear / Filter (w-50) / Auto Select (w-90).
+   Center: `{selected}/{total} rows selected` counter.
+   Right: 14 always-visible tool buttons (h-26, bordered, count badge).
+   Class names follow the bn-* prefixes referenced in BottomNavBar.tsx.
+   ===================================================================== */
+
+.bottomnavbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 40px;
+  padding: 0 8px;
+  background: hsl(var(--surface-1000));
+  border-top: 1px solid hsl(var(--border));
+  flex-shrink: 0;
+  user-select: none;
+  min-width: 0;
+}
+
+/* ---------- left group: Clear / Filter / Auto Select ---------- */
+
+.bn-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.bn-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.bn-btn:hover:not(:disabled) {
+  background: var(--ns-selected-bg);
+  color: var(--text);
+}
+.bn-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* Filter — fixed 50px, solid selection fill while the filter row is open */
+.bn-btn.bn-w50 {
+  width: 50px;
+}
+.bn-btn.bn-solid {
+  background: var(--selection);
+  color: #fff;
+}
+.bn-btn.bn-solid:hover:not(:disabled) {
+  background: var(--selection);
+  color: #fff;
+}
+
+/* Auto Select — fixed 90px, highlighted while follow-latest is on */
+.bn-btn.bn-w90 {
+  width: 90px;
+}
+.bn-btn.bn-hl {
+  background: var(--ns-selected-bg);
+  color: var(--selection);
+}
+.bn-btn.bn-hl:hover:not(:disabled) {
+  background: var(--ns-selected-bg);
+  color: var(--selection);
+}
+
+/* ---------- center: selection counter ---------- */
+
+.bn-center {
+  flex: 1 1 0;
+  min-width: 80px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- right group: 14 tool buttons ---------- */
+
+.bn-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2px 0; /* keep 1px borders visible while scrolling */
+}
+
+.bn-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  background: transparent;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.bn-tool:hover {
+  background: var(--ns-selected-bg);
+  color: var(--text);
+}
+.bn-tool.active {
+  background: var(--ns-selected-bg);
+}
+
+.bn-tool-icon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--text-tertiary);
+  flex-shrink: 0;
+}
+.bn-tool.active .bn-tool-icon {
+  color: var(--selection);
+}
+
+.bn-tool-label {
+  pointer-events: none;
+}
+
+/* count badge (buttonNumber) — red pill, white 10px digits */
+.bn-count {
+  min-width: 15px;
+  height: 14px;
+  padding: 0 4px;
+  border-radius: 7px;
+  background: #d33d3d;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 14px;
+  text-align: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* right group: enabled tool chips + Σ/speed stats + proxy badge (live-app form) */
+.bn-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  justify-self: end;
+}
+.bn-stats {
+  color: var(--text-secondary);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.bn-speed {
+  margin-left: 8px;
+}
+.bn-proxy-badge {
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-tertiary);
+  background: transparent;
+  border: none;
+  cursor: default;
+  white-space: nowrap;
+}
+.bn-proxy-badge.active {
+  color: #ffffff;
+  background: var(--selection);
+}
+
+.bn-popover{position:absolute;bottom:42px;right:12px;background:var(--surface-800,#242424);border:1px solid var(--border-color,#555);padding:12px;z-index:95;min-width:260px;box-shadow:0 8px 28px #0007;border-radius:6px}.bn-popover p{margin:8px 0}.selection-notice{padding:6px 10px;background:#6d521c;color:#fff;font-size:12px}.detail-empty{display:flex;flex-direction:column;justify-content:center;align-items:center;padding:24px;text-align:center}
+
+.bn-btn {background:var(--bg-table);border:1px solid var(--line-soft)}

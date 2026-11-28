@@ -1,0 +1,10 @@
+{
+  "checkedAt": "2026-11-27T15:51:14.711Z",
+  "node": "v24.22.3",
+  "ok": false,
+  "stage": "connect",
+  "code": "EACCES",
+  "message": "connect EACCES 127.0.0.1:4438",
+  "host": "127.0.0.1",
+  "port": 4438
+}

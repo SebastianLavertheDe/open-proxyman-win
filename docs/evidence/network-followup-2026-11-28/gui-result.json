@@ -1,0 +1,9 @@
+{
+  "checks": [
+    "MCP settings and IPC return usable bridge configuration without starting capture",
+    "GitHub device authorization and token choices are reachable",
+    "Self-hosted workspace manager remains accessible in Tools",
+    "SSL app exclusion controls are separated from app inclusion"
+  ],
+  "errors": []
+}

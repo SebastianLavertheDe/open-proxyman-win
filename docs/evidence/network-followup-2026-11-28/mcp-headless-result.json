@@ -1,0 +1,11 @@
+{
+  "checkedAt": "2026-11-27T16:03:42.112Z",
+  "checks": [
+    "Bridge launches the real application headlessly using an isolated profile and completes MCP initialize",
+    "Discovers 34 real application tools over stdio and authenticated loopback HTTP",
+    "Headless engine forwards real loopback HTTP traffic and records it",
+    "Compose and captured flow listing work through the full MCP-to-engine path",
+    "Closing bridge stdin exits the owning application, removes the handshake and closes its proxy listener"
+  ],
+  "stderr": ""
+}

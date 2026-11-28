@@ -1,0 +1,104 @@
+/* =====================================================================
+   ProgressModal.css — 500x170 non-closable progress window
+   (electron-progressbar equivalent, spec §7.1).
+   ===================================================================== */
+
+.progress-overlay {
+  z-index: 900; /* above regular dialogs */
+  cursor: progress;
+}
+
+.progress-panel {
+  width: 500px;
+  height: 170px;
+  max-height: none;
+}
+
+.progress-head {
+  border-bottom: 1px solid var(--line);
+}
+
+.progress-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 18px 24px;
+  overflow: hidden;
+}
+
+.progress-check-icon {
+  color: #2e9e5b; /* upstream `completed` green */
+}
+.progress-panel.completed .progress-check-icon {
+  animation: progress-check-in 200ms ease;
+}
+@keyframes progress-check-in {
+  from {
+    transform: scale(0.85);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.progress-bar {
+  width: 100%;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--accent-soft);
+  border: 1px solid var(--line-soft);
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  border-radius: 5px;
+  background: var(--selection);
+  transition: width 250ms ease;
+}
+
+/* indeterminate: fill slides across the track */
+.progress-bar.indeterminate .progress-fill {
+  width: 36%;
+  transition: none;
+  animation: progress-slide 1.4s ease-in-out infinite;
+}
+@keyframes progress-slide {
+  0% {
+    margin-left: -36%;
+  }
+  100% {
+    margin-left: 100%;
+  }
+}
+
+.progress-text {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  text-align: center;
+  line-height: 1.5;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.progress-detail {
+  font-size: 12px;
+  color: var(--text-secondary);
+  text-align: center;
+  line-height: 1.5;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.progress-panel.completed .progress-text {
+  color: #2e9e5b;
+}

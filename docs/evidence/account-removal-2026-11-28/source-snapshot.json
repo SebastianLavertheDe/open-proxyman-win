@@ -1,0 +1,70 @@
+[
+  {
+    "file": "src/main/index.ts",
+    "sha256": "80270bdaf3a801a1331f64b50ae61c1bbc3eeed3229c2f9446d32e893c66500e"
+  },
+  {
+    "file": "src/main/p2-ipc.ts",
+    "sha256": "fc0aa1963ca902288bff30bf6996c197a5c1605e3848dbd38daba522b6324a9c"
+  },
+  {
+    "file": "src/main/state-store.ts",
+    "sha256": "fec5d9f2b90ac4f890f10c9ea60e6a8fc686ea9a1ea087b884f86dcb342e0d42"
+  },
+  {
+    "file": "src/preload/index.ts",
+    "sha256": "ee1c08a953617fa3082c3face8877857490d20f7801900dd22e305b3e714477b"
+  },
+  {
+    "file": "src/shared/proxy-api.ts",
+    "sha256": "fc8d0c40cc65136108a0f1a5c2397dadc4512f82289e36be94dd5a5ac72614fc"
+  },
+  {
+    "file": "src/shared/protocol.ts",
+    "sha256": "1a41e6e115358a1caec6a1c4e9f258cbf6392d2870d1f867a05026d4ad542425"
+  },
+  {
+    "file": "src/renderer/src/App.tsx",
+    "sha256": "c9fb7b009680d4312608913c5f89a341b50a6df508e220790e357c7cee9929d2"
+  },
+  {
+    "file": "src/renderer/src/components/SettingsWindow.tsx",
+    "sha256": "54d4e1ad31bcc047ee8259e189239a5e32ba59d9f0a7fbe7d8b8e927008d4286"
+  },
+  {
+    "file": "src/renderer/src/components/IntegrationPanels.tsx",
+    "sha256": "68c5b25aa9312fab7ff191f551b27f0eb46a25bdd3c742f0614503e9ebfcc4e5"
+  },
+  {
+    "file": "src/renderer/src/components/CommandPalette.tsx",
+    "sha256": "1fad20e57ba255a2b9ada113dc1365635ecefc6fa8fdd17fd0c776c47c685ddd"
+  },
+  {
+    "file": "src/renderer/src/components/Sidebar.tsx",
+    "sha256": "83bff37ff7683894cc8de2fc46e009bec404236f5b1fa211c7b0b422c5b9fc6e"
+  },
+  {
+    "file": "src/renderer/src/components/TrafficTable.tsx",
+    "sha256": "30047352187b7dc7b808d9dcb4ec276ef716bfc608fe612910985f4e42e73283"
+  },
+  {
+    "file": "src/renderer/src/components/PrivacyPolicy.tsx",
+    "sha256": "bf8b3e88dd3fddd04f1144e46557e13f4cc4b2490b506dca0888c67f91d870e2"
+  },
+  {
+    "file": "src/renderer/src/utils/sessionCommands.ts",
+    "sha256": "1a66513151b91f2de69609a104cca003c069a1c919ac15a6b8efd2174a95776b"
+  },
+  {
+    "file": "Scripts/fixtures/functional-ui.cjs",
+    "sha256": "46116103b02e0d5133ffdd39e3cdce7d19d78b496dd343a177efd57a6fb2ad81"
+  },
+  {
+    "file": "Scripts/fixtures/p2-ui.cjs",
+    "sha256": "522638677cebf0cef49cb6659af392045eb33ca31a6a71bcfecef7065a5277f0"
+  },
+  {
+    "file": "tests/unit/review-regressions.test.ts",
+    "sha256": "9963bff0c9eb5dd056d9f1ced1b26408f6569706364a026d5d7c5c236e14fdc0"
+  }
+]

@@ -1,0 +1,128 @@
+/* =====================================================================
+   WorkspaceTabBar styles — verbatim from tokens.md §4.3 (upstream
+   runtime class set; variables are the JS-injected --tab-system-bar-*
+   channel, CSS fallbacks live in theme.css).
+   "compat" comments mark hand-added rules that upstream expressed via
+   Tailwind utilities on the elements themselves (this port is plain
+   CSS) — metrics are unchanged.
+   ===================================================================== */
+
+.workspace-tab-bar {
+  align-items: center;
+  box-sizing: border-box; /* compat: Tailwind preflight equivalent */
+  color: var(--tab-system-bar-color);
+  display: flex;
+  flex: 0 0 36px;
+  gap: 5px;
+  height: 36px; /* compat: enforce 36px outside a flex parent */
+  min-width: 0;
+  padding: 3px 7px;
+  user-select: none;
+}
+
+.workspace-tabs {
+  background: var(--tab-system-bar-bg);
+  border-radius: 999px;
+  display: flex;
+  flex: 1;
+  height: 28px;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.workspace-tab {
+  border: 1px solid #0000;
+  border-radius: 999px;
+  color: var(--tab-system-bar-color-inactive);
+  cursor: default;
+  display: flex; /* compat */
+  align-items: center; /* compat */
+  padding: 0 10px; /* compat */
+  flex: 1 0 100px;
+  min-width: 100px;
+  position: relative;
+}
+
+.workspace-tab[data-selected='true'] {
+  background: var(--tab-system-bar-bg-selected);
+  border-color: var(--tab-system-bar-selected-border);
+  box-shadow: 0 1px 2px #00000012;
+  color: var(--tab-system-bar-color);
+}
+
+.workspace-tab:not([data-selected='true']):hover {
+  background: var(--tab-system-bar-hover);
+}
+
+.workspace-tab:not([data-selected='true']) + .workspace-tab:not([data-selected='true']):before {
+  border-left: 1px solid var(--tab-system-bar-divider);
+  content: '';
+  height: 14px;
+  left: -1px;
+  position: absolute;
+  top: 6px;
+}
+
+.workspace-tab-add {
+  background: transparent;
+  border: 1px solid var(--tab-system-bar-divider);
+  border-radius: 999px; /* compat: pill */
+  box-sizing: border-box; /* compat */
+  color: inherit;
+  cursor: default;
+  display: grid; /* compat */
+  place-items: center; /* compat */
+  padding: 0; /* compat */
+  flex: 0 0 28px;
+  height: 28px;
+}
+
+.workspace-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+/* --------------------------- compat additions ----------------------- */
+
+.workspace-tab-title {
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.workspace-tab-close {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  cursor: default;
+  opacity: 0;
+}
+
+.workspace-tab:hover .workspace-tab-close,
+.workspace-tab:focus-within .workspace-tab-close,
+.workspace-tab-close:focus-visible {
+  opacity: 1;
+}
+
+.workspace-tab-close:hover {
+  background: rgba(128, 128, 128, 0.28);
+}
+
+.workspace-tab:focus-visible {
+  outline: 1px solid var(--tab-system-bar-selected-border);
+  outline-offset: -1px;
+}

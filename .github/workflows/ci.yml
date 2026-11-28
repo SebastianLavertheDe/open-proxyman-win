@@ -1,0 +1,43 @@
+# CI for open-proxyman-win.
+#
+# Runs: typecheck -> npm test (build + vitest unit tests + Scripts/run_all_tests.mjs
+# aggregate runner over Scripts/test_*.mjs), then isolated Electron UI checks.
+#
+# Not included in CI, on purpose:
+# - Engine performance/long-running canaries: run locally with npm run test:perf.
+# - test_loopback.py / verify_streaming.mjs: require a manually started App
+#   listening on 9090, which a headless CI runner cannot provide.
+#
+# windows-latest is required: the project has hard Windows dependencies
+# (registry lookups, certutil for certificate handling).
+
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install dependencies
+        # package-lock.json exists -> npm ci; fall back to npm install if absent
+        run: |
+          if (Test-Path package-lock.json) { npm ci } else { npm install }
+        shell: pwsh
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Test (build + unit + e2e aggregators)
+        run: npm test
+
+      - name: Renderer resource regression (isolated Electron)
+        run: npm run test:perf:ui

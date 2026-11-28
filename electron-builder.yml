@@ -1,0 +1,37 @@
+# electron-builder 配置;由 package.json 的 "dist" 脚本调用(electron-vite build && electron-builder)。
+appId: com.openproxyman.app
+productName: OpenProxyman
+copyright: Copyright © 2026 OpenProxyman contributors (MIT)
+
+directories:
+  output: dist
+
+# 只打包构建产物与 manifest;应用代码全部位于 out/ 下
+files:
+  - "out/**/*"
+  - "build/icon.png"
+  - package.json
+
+# 代理引擎跑在 Electron utilityProcess 里,没有原生 Node 模块,跳过 rebuild
+npmRebuild: false
+
+asar: true
+extraResources:
+  - from: Scripts/opx-mcp.mjs
+    to: automation/opx-mcp.mjs
+
+win:
+  target:
+    - nsis
+    - portable
+  # 应用与安装包/便携版图标(nsis 与 portable target 均会使用;nsis 未单独配置
+  # installerIcon/uninstallerIcon 时 builder 也取此 icon)
+  icon: build/icon.ico
+  # TODO: 正式分发前在此补充代码签名配置(certificateSubjectName / signingHashAlgorithms 等)
+
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+
+# 图标已实现:build/icon.ico 由 Scripts/make_icon.mjs 纯 Node 生成
+# (内嵌 256x256 PNG 的 Vista+ ICO),改图标后重跑 node Scripts/make_icon.mjs 即可。

@@ -1,0 +1,11 @@
+node_modules/
+out/
+dist/
+/_re_work/
+/coverage/
+/.vitest/
+*.log
+__pycache__/
+*.py[cod]
+*.local
+.DS_Store

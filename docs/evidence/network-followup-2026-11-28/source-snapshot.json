@@ -1,0 +1,34 @@
+[
+  {
+    "file": "Scripts/fixtures/functional-ui.cjs",
+    "sha256": "333bc60df287daf77e5e4ea66ceae1c3a014234d24cf306226878740329bb23b"
+  },
+  {
+    "file": "Scripts/opx-mcp.mjs",
+    "sha256": "f2da7448bb8f8803882d84d686ae30551af59e80207667c534530be78c39b1bd"
+  },
+  {
+    "file": "src/main/index.ts",
+    "sha256": "b7a1f4be7f976af3c25dff3279f3ea872d6b5169f44a84b604a9bbba567c81b9"
+  },
+  {
+    "file": "src/main/mcp-server.ts",
+    "sha256": "3cfcea93f3b8e4056442dc515589d480bd15920d955f64883e78b45cd6dfae78"
+  },
+  {
+    "file": "src/main/mcp-tools.ts",
+    "sha256": "c35f038ad69cba403863e12cc5e1de1d86efafbf1ddf0c3f6ec9f38834e6c1c6"
+  },
+  {
+    "file": "_re_work/network-followup-2026-11-28/mcp-headless-smoke.mjs",
+    "sha256": "000eb8b3ea683473b46914dd6770dd7701be60f38ceb94ba0e0935315c7a7fd0"
+  },
+  {
+    "file": "docs/FUNCTIONAL_IMPLEMENTATION.md",
+    "sha256": "accae099a84fd4d49ff8e2837648d7a079a08db68a7deb60f6200e63ff01b0b2"
+  },
+  {
+    "file": "docs/PROXYMAN_FUNCTIONAL_COMPARISON.md",
+    "sha256": "0d034c83331be1f671e3a73f4e7eae99555091f520c4efee9a0dfac2ca34f607"
+  }
+]

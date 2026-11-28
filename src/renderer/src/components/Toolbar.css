@@ -1,0 +1,154 @@
+.toolbar {
+  display: flex;
+  align-items: center;
+  height: 44px;
+  padding: 0 10px;
+  background: var(--bg-toolbar);
+  border-bottom: 1px solid var(--line);
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.toolbar-left {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.toolbar-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  color: var(--text-secondary);
+}
+.toolbar-btn:hover {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+.toolbar-btn.active {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.toolbar-btn.start {
+  color: var(--status-2xx);
+}
+.toolbar-btn.stop {
+  color: var(--status-5xx);
+}
+
+.toolbar-center {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 16px;
+  border-radius: 14px;
+  background: var(--bg-table);
+  border: 1px solid var(--line);
+  color: var(--text-secondary);
+}
+.status-pill.on {
+  border-color: var(--status-2xx);
+}
+.status-pill .dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+.status-pill .dot.green {
+  background: var(--status-2xx);
+}
+.status-pill .dot.amber {
+  background: var(--status-3xx);
+}
+.status-pill .dot.gray {
+  background: var(--text-tertiary);
+}
+.status-text {
+  font-size: 12px;
+}
+.status-pill.as-button {
+  cursor: pointer;
+}
+.h2-suffix {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* proxy-info popover (click the status pill) */
+.toolbar-popover {
+  position: absolute;
+  top: 46px;
+  min-width: 280px;
+  background: var(--bg-table);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 25%);
+  padding: 8px;
+  z-index: 300;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.toolbar-center {
+  position: relative;
+}
+.popover-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  padding: 3px 4px;
+}
+.popover-label {
+  width: 92px;
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+.popover-row code {
+  font-size: 11.5px;
+  color: var(--text);
+}
+.popover-copy {
+  margin-left: auto;
+  font-size: 10.5px;
+  padding: 1px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+  color: var(--text-secondary);
+}
+.popover-copy:hover {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+.popover-on {
+  color: var(--status-2xx);
+}
+.popover-off {
+  color: var(--text-tertiary);
+}
+
+.toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.version-badge {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  padding: 3px 10px;
+  border-radius: 10px;
+}

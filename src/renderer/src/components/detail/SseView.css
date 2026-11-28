@@ -1,0 +1,108 @@
+/* Server-Sent Events inspector (mirrors WsFramesView styling). */
+
+.sse-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.sse-list[hidden] { display: none; }
+.sse-merged { flex: 1; min-height: 0; padding: 12px; overflow: auto; user-select: text; }
+.sse-merged pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; line-height: 1.6; }
+.sse-merged h4 { color: var(--text-secondary); }
+
+.sse-stats {
+  padding: 5px 10px;
+  font-size: 11px;
+  color: var(--text-secondary);
+  background: var(--bg-group);
+  border-bottom: 1px solid var(--line-soft);
+  flex-shrink: 0;
+}
+
+.sse-list {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.sse-cols {
+  display: flex;
+  height: 30px;
+  background: var(--bg-group);
+  border-bottom: 1px solid var(--line-soft);
+  flex-shrink: 0;
+}
+.sse-col {
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.sse-rows {
+  flex: 1;
+  overflow: auto;
+}
+
+.sse-row {
+  display: flex;
+  align-items: flex-start;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 11px;
+  padding: 3px 0;
+}
+.sse-row.expandable {
+  cursor: pointer;
+}
+.sse-row.expandable:hover {
+  background: var(--row-hover);
+}
+
+.sse-idx {
+  flex-shrink: 0;
+  padding: 0 10px;
+  color: var(--text-tertiary);
+}
+
+.sse-event {
+  flex-shrink: 0;
+  padding: 0 10px;
+  color: var(--method-post);
+  font-weight: 600;
+  word-break: break-all;
+}
+
+.sse-id {
+  flex-shrink: 0;
+  padding: 0 10px;
+  color: var(--text-secondary);
+  word-break: break-all;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sse-data {
+  flex: 1;
+  min-width: 0;
+  padding-right: 10px;
+  color: var(--json-string);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  user-select: text;
+}
+.sse-data.open {
+  white-space: pre-wrap;
+  word-break: break-all;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+.sse-empty {
+  padding: 16px;
+  color: var(--text-tertiary);
+}

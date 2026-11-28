@@ -1,0 +1,100 @@
+.header-table {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.ht-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  flex-shrink: 0;
+}
+.ht-toolbar[hidden] {display:none}
+.ht-filter {
+  height: 22px;
+  font-size: 11px;
+  flex: 0 1 220px;
+}
+.ht-count {
+  font-size: 11px;
+  color: var(--text-tertiary);
+}
+
+.ht-cols {
+  display: flex;
+  height: 30px;
+  background: var(--bg-group);
+  border-top: 1px solid var(--line-soft);
+  border-bottom: 1px solid var(--line-soft);
+  flex-shrink: 0;
+}
+.ht-col {
+  flex: 2;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+.ht-col:first-child {
+  flex: 1;
+}
+
+.ht-rows {
+  flex: 1;
+  overflow: auto;
+}
+
+.ht-row {
+  display: flex;
+  border-bottom: 1px solid var(--line-soft);
+  min-height: 24px;
+}
+.ht-row:hover {
+  background: var(--row-hover);
+}
+.ht-key {
+  flex: 1;
+  padding: 3px 10px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--json-key);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.ht-value {
+  flex: 2;
+  padding: 3px 10px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.ht-empty {
+  padding: 16px;
+  color: var(--text-tertiary);
+  font-size: 12px;
+}
+
+.ht-copy {
+  margin-left: auto;
+  border: 1px solid var(--border);
+  background: var(--bg-2);
+  color: var(--text);
+  border-radius: 4px;
+  padding: 2px 10px;
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.detail-side-body .ht-cols {height:31px;background:var(--bg-detail);border-top:0}
+.detail-side-body .ht-col {font-size:12px;color:var(--text);font-weight:400}
+.detail-side-body .ht-row {min-height:28px;border-bottom:0;flex-shrink:0}
+.detail-side-body .ht-key,.detail-side-body .ht-value {font-size:12px;line-height:20px;padding:4px 10px;min-width:0;white-space:pre-wrap}
+.detail-side-body .ht-key {color:var(--text)}
+.detail-side-body .ht-rows {min-height:0;overflow:auto}

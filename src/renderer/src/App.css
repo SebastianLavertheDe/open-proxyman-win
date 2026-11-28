@@ -1,0 +1,93 @@
+.app-root {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--bg-window);
+}
+
+.main-flex {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.main-flex[hidden], .compose-workspace[hidden] { display: none; }
+.compose-workspace { display: flex; flex: 1; min-height: 0; overflow: hidden; background: var(--bg-table); }
+
+.sidebar-wrap {
+  flex-shrink: 0;
+  background: var(--bg-sidebar);
+  border-right: 1px solid var(--line);
+  overflow: hidden;
+}
+
+/* resizers: upstream react-split-pane look — constant color, blue on hover */
+.sidebar-resizer {
+  width: 4px;
+  cursor: ew-resize;
+  flex-shrink: 0;
+  background: var(--resizer-bg-color);
+  transition: background-color 0.2s ease;
+}
+.sidebar-resizer:hover {
+  background: #2c72d2;
+}
+
+.content-flex {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* right-detail mode: content-flex becomes a horizontal split */
+.content-flex.row {
+  flex-direction: row;
+}
+
+.table-pane {
+  min-height: 0;
+  overflow: hidden;
+  flex: 1;
+  min-width: 0;
+}
+
+.detail-resizer {
+  height: 4px;
+  cursor: ns-resize;
+  background: var(--resizer-bg-color);
+  transition: background-color 0.2s ease;
+  flex-shrink: 0;
+}
+.detail-resizer:hover {
+  background: #2c72d2;
+}
+
+.detail-resizer.vertical {
+  width: 4px;
+  height: auto;
+  cursor: ew-resize;
+}
+
+.detail-pane {
+  flex-shrink: 0;
+  background: var(--bg-detail);
+  border-top: 1px solid var(--line);
+  min-height: 0;
+  overflow: hidden;
+}
+
+.detail-pane.right {
+  border-top: none;
+  border-left: 1px solid var(--line);
+}
+
+/* slim filter row (Proxyman Filter view, text-expression mode) */
+.filter-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  background: hsl(var(--surface-1000));
+  border-bottom: 1px solid hsl(var(--border));
+}
