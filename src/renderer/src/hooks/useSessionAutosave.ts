@@ -8,24 +8,39 @@ export const MAX_AUTOSAVE_BYTES = 48 * 1024 * 1024
 export function useSessionAutosave(busy: RefObject<boolean>): void {
   useEffect(() => {
     let alive = true
-    const save = async (): Promise<void> => {
-      if (busy.current) return
+    let active: Promise<void> | undefined
+    const save = async (force = false): Promise<void> => {
+      if (active) { await active; if (!force) return }
+      if (force) while (busy.current && alive) await new Promise(resolve => setTimeout(resolve, 20))
+      if (!alive || busy.current) return
       busy.current = true
-      try {
-        const ids = trafficStore.state.rows.slice(-300).map((r) => r.id)
-        const { details, truncated } = await getDetailsForIds(ids, { maxBytes: MAX_AUTOSAVE_BYTES })
-        if (alive) await api.sessionAutosave({ savedAt: Date.now(), transactions: details, truncated })
-      } catch (error) {
-        console.warn('Session autosave failed:', (error as Error).message)
-      } finally { busy.current = false }
+      active = (async () => {
+        try {
+          const ids = trafficStore.state.rows.slice(-300).map((r) => r.id)
+          const { details, truncated } = await getDetailsForIds(ids, { maxBytes: MAX_AUTOSAVE_BYTES, allowIncomplete: true })
+          if (alive) {
+            const result = await api.sessionAutosave({ savedAt: Date.now(), transactions: details, truncated })
+            if (!result.ok) throw new Error('Session snapshot could not be written')
+          }
+        } catch (error) {
+          console.warn('Session autosave failed:', (error as Error).message)
+          if (force) throw error
+        } finally {
+          busy.current = false
+        }
+      })()
+      try { await active } finally { active = undefined }
     }
     const timer = setInterval(() => void save(), 30_000)
-    const beforeUnload = (): void => { void save() }
-    window.addEventListener('beforeunload', beforeUnload)
+    const off = api.on('session:prepareQuit', id => {
+      void save(true).then(() => api.sessionPreparedQuit(id as number), error => api.sessionPreparedQuit(id as number, String(error)))
+    })
+    api.sessionAutosaveReady(true)
     return () => {
       alive = false
       clearInterval(timer)
-      window.removeEventListener('beforeunload', beforeUnload)
+      off()
+      api.sessionAutosaveReady(false)
     }
   }, [busy])
 }

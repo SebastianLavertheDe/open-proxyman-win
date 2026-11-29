@@ -360,11 +360,12 @@ describe('CaptureStore FIFO eviction (pinned/saved/commented are exempt)', () =>
     expect(store.get(first.id)).toBeDefined()
   })
 
-  it('setRecording(false) stops row queuing but the store still tracks transactions', () => {
+  it('setRecording(false) stops storing new transactions and queuing their rows', () => {
     const { store, sink } = createStore()
     store.setRecording(false)
     const t = store.createTransaction({ request: makeReq(), scheme: 'http' })
-    expect(store.get(t.id)).toBeDefined()
+    expect(store.get(t.id)).toBeUndefined()
+    expect(store.list()).toHaveLength(0)
     expect(sink.rowsBatch).not.toHaveBeenCalled()
   })
 })

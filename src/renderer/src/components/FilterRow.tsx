@@ -14,12 +14,14 @@ import { FILTER_FIELDS, filterMatchesFor, filterExpression, type FilterRule } fr
 
 export function FilterRow({
   filter,
+  searchError,
   onFilterChange,
   settings,
   onSettingsChange,
   onClose
 }: {
   filter: string
+  searchError?: string | null
   onFilterChange(text: string): void
   settings: AppSettings
   onSettingsChange(patch: Partial<AppSettings>): void
@@ -61,6 +63,7 @@ export function FilterRow({
 
   return (
     <div className="filter-row" onKeyDownCapture={e => { if(e.key === 'Escape') {e.preventDefault();e.stopPropagation();onClose()} }}>
+      {searchError && <div role="alert" className="filter-help-error">{searchError}</div>}
       <div className="filter-wrap">
         <span className="filter-icon">⚙</span>
         <input

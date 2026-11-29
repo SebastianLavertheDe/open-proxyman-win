@@ -68,7 +68,11 @@ export class CliServer {
     const port = await this.findFreePort(this.opts.port)
     this.token = crypto.randomBytes(32).toString('base64')
     this.server = http.createServer((req, res) => {
-      void this.handle(req, res)
+      void this.handle(req, res).catch(() => {
+        if (res.destroyed) return
+        if (!res.headersSent) res.writeHead(400, { 'content-type': 'application/json' })
+        res.end(JSON.stringify({ ok: false, error: 'Invalid or interrupted request' }))
+      })
     })
     this.server.timeout = 60_000
     await new Promise<void>((resolve, reject) => {
@@ -146,6 +150,7 @@ export class CliServer {
     let parsed: { command?: unknown; params?: unknown }
     try {
       parsed = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Expected an object')
     } catch {
       respond(400, { ok: false, error: 'Invalid JSON' })
       return

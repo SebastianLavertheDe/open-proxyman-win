@@ -44,8 +44,7 @@ function looksLikeMessage(bytes: Uint8Array): boolean {
   const first = bytes[0]
   const wire = first & 0x07
   if (first < 8 || wire > 5 || wire === 3 || wire === 4) return false
-  const fields = decodeFields(bytes)
-  return fields.fields.length > 0 && !fields.truncated
+  return true
 }
 
 /**
@@ -73,11 +72,13 @@ function decodeVarint(bytes: Uint8Array, offset: number): { value: bigint; end: 
   }
 }
 
-function decodeFields(bytes: Uint8Array): DecodeResult {
+function decodeFields(bytes: Uint8Array, budget = { remaining: 100000 }, depth = 0): DecodeResult {
+  if (depth > 64) return { fields: [], truncated: true }
   const fields: ProtoField[] = []
   let pos = 0
   let truncated = false
   while (pos < bytes.length) {
+    if (--budget.remaining < 0) return { fields, truncated: true }
     const start = pos
     const tag = decodeVarint(bytes, pos)
     if (!tag) {
@@ -139,9 +140,13 @@ function decodeFields(bytes: Uint8Array): DecodeResult {
             summary = `bytes (${length}B)`
           }
         } else if (looksLikeMessage(content)) {
-          const nested = decodeFields(content)
-          children = nested.fields
-          summary = `message (${length}B)`
+          // Parse a candidate once. Probing recursively and then parsing it
+          // again doubled work at every nesting level.
+          const nested = decodeFields(content, budget, depth + 1)
+          if (nested.fields.length && !nested.truncated) {
+            children = nested.fields
+            summary = `message (${length}B)`
+          } else summary = `bytes (${length}B)`
         } else {
           const hex = [...content.slice(0, 16)].map((b) => b.toString(16).padStart(2, '0')).join(' ')
           summary = `bytes (${length}B) ${hex}${length > 16 ? '…' : ''}`

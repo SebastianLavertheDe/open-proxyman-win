@@ -1,4 +1,5 @@
 import { matchesRequestRule } from './rule-match'
+import { formatHost } from '../shared/url'
 // Rule matching engine: SSL proxying decisions, map local/remote, block/allow,
 // no-cache, DNS override, latency conditions, rewrite/redirect/abort.
 import type {
@@ -86,7 +87,7 @@ export interface UrlMatchInput {
 
 export function fullUrl(m: UrlMatchInput): string {
   const portPart = m.port && !isDefaultPort(m.scheme, m.port) ? ':' + m.port : ''
-  return `${m.scheme}://${m.host}${portPart}${m.path}`
+  return `${m.scheme}://${formatHost(m.host)}${portPart}${m.path}`
 }
 
 function isDefaultPort(scheme: string, port: number): boolean {

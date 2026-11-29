@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { AppSettings, HeaderEntry, PendingBreakpoint, Rules, Transaction } from '../shared/protocol'
+import type { AppSettings, PendingBreakpoint, Rules, Transaction } from '../shared/protocol'
 import type { McpDispatcher, McpTool } from './mcp-server'
 
 type Args = Record<string, unknown>
@@ -17,24 +17,40 @@ export interface McpToolDependencies {
 const string = (args: Args, key: string, optional = false): string => { const value = args[key]; if (optional && (value === undefined || value === '')) return ''; if (typeof value !== 'string' || !value.trim()) throw Error(`${key} must be a non-empty string`); return value }
 const object = (value: unknown, name: string): Args => { if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error(`${name} must be an object`); return value as Args }
 const integer = (value: unknown, fallback: number, max: number): number => { if (value === undefined) return fallback; if (!Number.isInteger(value) || Number(value) < 0 || Number(value) > max) throw Error(`Expected an integer between 0 and ${max}`); return Number(value) }
-const sensitive = /^(?:authorization|proxy-authorization|cookie|set-cookie|x-api-key|api-key|x-auth-token|x-access-token|password|passphrase|secret|token|access_token|refresh_token|api_key|apikey|gistToken|gistTokenEncrypted)$/i
+const sensitive = /^(?:authorization|proxy-authorization|cookie|set-cookie|x-api-key|x-auth-token|x-access-token|password|passwd|pwd|passphrase|secret|token|access[_-]?token|refresh[_-]?token|id[_-]?token|client[_-]?secret|api[_-]?key|gistToken|gistTokenEncrypted)$/i
+
+function redactEncodedPayload(value: string): string {
+  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(value)) return value
+  try {
+    const bytes = Buffer.from(value, 'base64')
+    const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+    let safe: string
+    try { safe = JSON.stringify(redactMcpValue(JSON.parse(text))) }
+    catch {
+      if (!/^[^=&\s]+=[\s\S]*(?:&|$)/.test(text)) return value
+      const form = new URLSearchParams(text)
+      for (const name of form.keys()) if (sensitive.test(name)) form.set(name, '[REDACTED]')
+      safe = form.toString()
+    }
+    return Buffer.from(safe).toString('base64')
+  } catch { return value }
+}
 
 /** Keep the MCP preview independent of exports. Redaction never modifies the
  * capture store or a user's original export. Query/body key redaction is
  * conservative; arbitrary free text cannot be classified as credential-free. */
 export function redactMcpValue(value: unknown, key = ''): unknown {
   if (sensitive.test(key)) return '[REDACTED]'
-  if (Array.isArray(value)) return value.map(item => {
-    if (item && typeof item === 'object' && 'name' in item && 'value' in item) { const header = item as HeaderEntry; return { ...header, value: sensitive.test(header.name) ? '[REDACTED]' : header.value } }
-    return redactMcpValue(item)
-  })
-  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).filter(([name]) => !/^(?:clientPath|executablePath)$/.test(name)).map(([name, part]) => [name, redactMcpValue(part, name)]))
+  if (Array.isArray(value)) return value.map(item => redactMcpValue(item))
+  if (value && typeof value === 'object') {
+    const named = value as { name?: unknown }
+    return Object.fromEntries(Object.entries(value).filter(([name]) => !/^(?:clientPath|executablePath)$/.test(name)).map(([name, part]) => [name,
+      name === 'value' && typeof named.name === 'string' && sensitive.test(named.name) ? '[REDACTED]' : redactMcpValue(part, name)]))
+  }
   if (typeof value === 'string' && /^(url|path|fullPath)$/i.test(key)) {
-    try { const url = new URL(value, 'http://mcp.invalid'); for (const name of url.searchParams.keys()) if (sensitive.test(name)) url.searchParams.set(name, '[REDACTED]'); if (url.username || url.password) { url.username = ''; url.password = '' } return /^https?:\/\//i.test(value) ? url.href : url.pathname + url.search } catch { return value }
+    try { const url = new URL(value, 'http://mcp.invalid'); for (const name of url.searchParams.keys()) if (sensitive.test(name)) url.searchParams.set(name, '[REDACTED]'); if (url.username || url.password) { url.username = ''; url.password = '' } return /^(?:https?|wss?):\/\//i.test(value) ? url.href : url.pathname + url.search } catch { return value }
   }
-  if (typeof value === 'string' && key === 'body') {
-    try { return Buffer.from(JSON.stringify(redactMcpValue(JSON.parse(Buffer.from(value, 'base64').toString('utf8'))))).toString('base64') } catch { return value }
-  }
+  if (typeof value === 'string' && ['body', 'data', 'payload'].includes(key)) return redactEncodedPayload(value)
   return value
 }
 

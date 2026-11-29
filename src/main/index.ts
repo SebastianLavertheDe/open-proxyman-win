@@ -107,6 +107,7 @@ async function applyRulesToEngine(rules: Rules): Promise<void> {
   currentRules = rules
   engine.send({ type: 'rules', rules })
   stateStore.update({ rules })
+  forwardToRenderer('state:rules', rules)
   // Bypass Proxy List changes apply live to the system proxy exclusion list
   if (systemProxy.isOverridden && JSON.stringify(prevBypass ?? []) !== JSON.stringify(rules.bypassHosts ?? [])) {
     await systemProxy.updateBypassList(rules.bypassHosts ?? [])
@@ -119,6 +120,7 @@ async function applySettings(settings: AppSettings): Promise<void> {
   currentSettings = settings
   engine.send({ type: 'settings', settings })
   stateStore.update({ settings })
+  forwardToRenderer('state:settings', settings)
   for (const win of BrowserWindow.getAllWindows()) win.setAlwaysOnTop(settings.stayOnTop === true)
   // Defer transport shutdown until a settings-changing MCP call can return.
   setTimeout(() => { void syncMcp().catch(error => console.error('[mcp]', error)) }, 100)
@@ -156,7 +158,7 @@ function createWindow(): void {
     /* first run */
   }
   const workArea = screen.getPrimaryDisplay().workAreaSize
-  mainWindow = new BrowserWindow({
+  const win = new BrowserWindow({
     width: saved.width ?? workArea.width - 100,
     height: saved.height ?? workArea.height - 50,
     x: saved.x,
@@ -177,32 +179,35 @@ function createWindow(): void {
       spellcheck: false
     }
   })
-  if (saved.maximized) mainWindow.maximize()
-  mainWindow.once('ready-to-show', () => mainWindow?.show())
+  mainWindow = win
+  const windowOwner = win.webContents.id
+  if (saved.maximized) win.maximize()
+  win.once('ready-to-show', () => win.show())
+  win.on('focus', () => { mainWindow = win })
 
   const devServerUrl = process.env.ELECTRON_RENDERER_URL || (process.env.OPENPROXYMAN_DEV ? process.env['VITE_DEV_SERVER_URL'] : undefined)
   if (devServerUrl) {
     // forward renderer console to the terminal (debug aid)
-    mainWindow.webContents.on('console-message' as never, (...args: unknown[]) => {
+    win.webContents.on('console-message' as never, (...args: unknown[]) => {
       const first = args[0] as { message?: string } | number
       const msg = typeof first === 'object' && first !== null ? first.message : args[2]
       console.log('[renderer]', msg)
     })
-    void mainWindow.loadURL(devServerUrl)
-    mainWindow.webContents.openDevTools({ mode: 'detach' })
+    void win.loadURL(devServerUrl)
+    win.webContents.openDevTools({ mode: 'detach' })
   } else {
-    void mainWindow.loadFile(path.join(__dirname, '../renderer/index.html'))
+    void win.loadFile(path.join(__dirname, '../renderer/index.html'))
   }
 
   // persist size/position (debounced) + notify renderer about maximize state
   let saveTimer: NodeJS.Timeout | null = null
   const persistWindow = (): void => {
-    if (!mainWindow || mainWindow.isDestroyed()) return
-    const bounds = mainWindow.getBounds()
+    if (win.isDestroyed()) return
+    const bounds = win.getBounds()
     try {
       fs.writeFileSync(
         stateFile,
-        JSON.stringify({ ...bounds, maximized: mainWindow.isMaximized() }, null, 2),
+        JSON.stringify({ ...bounds, maximized: win.isMaximized() }, null, 2),
         'utf8'
       )
     } catch {
@@ -213,19 +218,33 @@ function createWindow(): void {
     if (saveTimer) clearTimeout(saveTimer)
     saveTimer = setTimeout(persistWindow, 400)
   }
-  mainWindow.on('resize', persistDebounced)
-  mainWindow.on('move', persistDebounced)
-  mainWindow.on('close', (event) => {
-    if (currentSettings?.showQuitAlert && !quitConfirmed) { event.preventDefault(); void requestQuit(); return }
+  let closingWindow = false
+  let windowSavedForClose = false
+  win.on('resize', persistDebounced)
+  win.on('move', persistDebounced)
+  win.on('close', (event) => {
+    if (!finalizingQuit && !windowSavedForClose) {
+      event.preventDefault()
+      if (restoringQuit || closingWindow) return
+      if (BrowserWindow.getAllWindows().length === 1) { void requestQuit(); return }
+      closingWindow = true
+      void flushWindowSession(win).finally(() => {
+        windowSavedForClose = true
+        if (!win.isDestroyed()) win.close()
+      })
+      return
+    }
     if (saveTimer) clearTimeout(saveTimer)
     persistWindow()
   })
-  const pushMaximized = (): void => mainWindow?.webContents.send('window:maximized', mainWindow.isMaximized())
-  mainWindow.on('maximize', pushMaximized)
-  mainWindow.on('unmaximize', pushMaximized)
+  const pushMaximized = (): void => win.webContents.send('window:maximized', win.isMaximized())
+  win.on('maximize', pushMaximized)
+  win.on('unmaximize', pushMaximized)
 
-  mainWindow.on('closed', () => {
-    mainWindow = null
+  win.on('closed', () => {
+    autosaveWindows.delete(windowOwner)
+    latestSessionSnapshots.delete(windowOwner)
+    if (mainWindow === win) mainWindow = BrowserWindow.getAllWindows().find(other => other !== win) ?? null
   })
 }
 
@@ -385,15 +404,17 @@ function registerIpc(): void {
   })
 
   // Frameless-window controls (title bar buttons + F11 full screen)
-  ipcMain.on('window:minimize', () => mainWindow?.minimize())
-  ipcMain.on('window:maximize', () => {
-    if (!mainWindow) return
-    if (mainWindow.isMaximized()) mainWindow.unmaximize()
-    else mainWindow.maximize()
+  ipcMain.on('window:minimize', event => BrowserWindow.fromWebContents(event.sender)?.minimize())
+  ipcMain.on('window:maximize', event => {
+    const win = BrowserWindow.fromWebContents(event.sender)
+    if (!win) return
+    if (win.isMaximized()) win.unmaximize()
+    else win.maximize()
   })
-  ipcMain.on('window:close', () => mainWindow?.close())
-  ipcMain.on('window:toggleFullScreen', () => {
-    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.setFullScreen(!mainWindow.isFullScreen())
+  ipcMain.on('window:close', event => BrowserWindow.fromWebContents(event.sender)?.close())
+  ipcMain.on('window:toggleFullScreen', event => {
+    const win = BrowserWindow.fromWebContents(event.sender)
+    if (win && !win.isDestroyed()) win.setFullScreen(!win.isFullScreen())
   })
   // Proxyman→Close / File→Close = ON_CLOSE_APP: quit the whole app
   ipcMain.on('app:quit', () => { void requestQuit() })
@@ -672,8 +693,13 @@ function registerIpc(): void {
 
   // Session autosave: renderer periodically pushes a capped snapshot
   const autosaveFile = path.join(storageDir, 'autosave.json')
-  ipcMain.handle('session:autosave', async (_e, payload: unknown) => {
+  ipcMain.handle('session:autosave', async (event, payload: unknown) => {
     try {
+      latestSessionSnapshots.set(event.sender.id, payload as SessionSnapshot)
+      if (quitSnapshots) {
+        quitSnapshots.set(event.sender.id, payload as SessionSnapshot)
+        return { ok: true }
+      }
       await runBackgroundTask('writeJson', { filePath: autosaveFile, value: payload })
       return { ok: true }
     } catch {
@@ -930,8 +956,79 @@ app.on('window-all-closed', () => {
  * working network settings.
  */
 let restoringQuit = false
+let finalizingQuit = false
+interface SessionSnapshot { savedAt: number; transactions: Transaction[]; truncated?: boolean }
+let quitSnapshots: Map<number, SessionSnapshot> | null = null
+const latestSessionSnapshots = new Map<number, SessionSnapshot>()
+const autosaveWindows = new Set<number>()
+let quitSaveId = 0
+const pendingQuitSaves = new Map<number, { id: number; done: (error?: string) => void; promise: Promise<void> }>()
+ipcMain.on('session:autosaveReady', (event, ready: boolean) => {
+  if (ready) autosaveWindows.add(event.sender.id)
+  else {
+    autosaveWindows.delete(event.sender.id)
+    pendingQuitSaves.get(event.sender.id)?.done('Session view was closed before autosave completed')
+  }
+})
+ipcMain.on('session:preparedQuit', (event, id: number, error?: string) => {
+  const pending = pendingQuitSaves.get(event.sender.id)
+  if (pending?.id === id) pending.done(error)
+})
+function flushWindowSession(win: BrowserWindow): Promise<void> {
+  if (win.isDestroyed() || !autosaveWindows.has(win.webContents.id)) return Promise.resolve()
+  const owner = win.webContents.id
+  const existing = pendingQuitSaves.get(owner)
+  if (existing) return existing.promise
+  let complete!: () => void
+  const promise = new Promise<void>(resolve => { complete = resolve })
+  {
+    const id = ++quitSaveId
+    const timer = setTimeout(() => done('Session autosave timed out'), 10_000)
+    const done = (error?: string): void => {
+      clearTimeout(timer)
+      pendingQuitSaves.delete(owner)
+      win.webContents.removeListener('destroyed', destroyed)
+      if (error) console.warn('[autosave]', error)
+      complete()
+    }
+    const destroyed = (): void => done('Session window was destroyed before autosave completed')
+    win.webContents.once('destroyed', destroyed)
+    pendingQuitSaves.set(owner, { id, done, promise })
+    win.webContents.send('session:prepareQuit', id)
+  }
+  return promise
+}
+async function flushSessionsBeforeQuit(): Promise<void> {
+  // Include a save already in progress for a closing view; its existing
+  // handshake may finish without issuing a second snapshot during shutdown.
+  quitSnapshots = new Map(latestSessionSnapshots)
+  try {
+    await Promise.all(BrowserWindow.getAllWindows().map(flushWindowSession))
+    if (!quitSnapshots.size) return
+    // Each view can contain different local imports. Merge before writing so
+    // the last (possibly empty) window cannot erase another window's session.
+    const transactions = new Map<string, Transaction>()
+    let truncated = false
+    for (const snapshot of [...quitSnapshots.values()].sort((a, b) => a.savedAt - b.savedAt)) {
+      truncated ||= snapshot.truncated === true
+      for (const transaction of snapshot.transactions ?? []) transactions.set(transaction.id, transaction)
+    }
+    const bounded: Transaction[] = []
+    let bytes = 0
+    const sorted = [...transactions.values()].sort((a, b) => b.startedAt - a.startedAt)
+    for (const transaction of sorted) {
+      const size = Buffer.byteLength(JSON.stringify(transaction), 'utf8')
+      if (bounded.length >= 300 || bytes + size > 48 * 1024 * 1024) { truncated = true; continue }
+      bounded.push(transaction)
+      bytes += size
+    }
+    await runBackgroundTask('writeJson', { filePath: path.join(storageDir, 'autosave.json'), value: { savedAt: Date.now(), transactions: bounded.reverse(), truncated } })
+  } catch (error) {
+    console.warn('[autosave]', error)
+  } finally { quitSnapshots = null }
+}
 app.on('before-quit', (e) => {
-  if (restoringQuit) return
+  if (restoringQuit) { if (!finalizingQuit) e.preventDefault(); return }
   if (!headlessActive && currentSettings?.showQuitAlert && !quitConfirmed) { e.preventDefault(); void requestQuit(); return }
   e.preventDefault()
   restoringQuit = true
@@ -939,7 +1036,7 @@ app.on('before-quit', (e) => {
   quitConfirmed = true
   if (ownerMonitor) clearInterval(ownerMonitor)
   stateStore.flush()
-  void Promise.allSettled([cliServer?.stop(), mcpServer?.stop(), engine?.lastStatus ? engine.request({ type: 'stop' }) : Promise.resolve()])
+  void flushSessionsBeforeQuit().then(() => Promise.allSettled([cliServer?.stop(), mcpServer?.stop(), engine?.lastStatus ? engine.request({ type: 'stop' }) : Promise.resolve()]))
     .then(async () => { if (systemProxy.isOverridden) await systemProxy.restore(currentSettings?.restorePreviousProxy !== false).catch(() => undefined) })
-    .finally(() => { engine?.kill(); stopBackgroundTasks(); app.quit() })
+    .finally(() => { engine?.kill(); stopBackgroundTasks(); finalizingQuit = true; app.quit() })
 })

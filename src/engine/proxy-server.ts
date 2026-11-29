@@ -1,4 +1,5 @@
 import { clientTLSIdentityFor } from './client-tls-match'
+import { formatHost, parseAuthority } from '../shared/url'
 import { scriptFlow } from './script-flow'
 import { rejectDistrustedServer, assertServerCertificate } from './certificate-policy'
 import { availablePort } from '../shared/available-port'
@@ -211,7 +212,8 @@ export class ProxyServer extends EventEmitter {
     this.relay.env.externalProxy = rules.externalProxy
     this.setAccessControl(rules.accessControl)
     this.reverseProxy.setAccessControlProvider(() => this.accessControl, (socket) => this.authorizeSocket(socket))
-    void this.reverseProxy.syncRules(rules.toolToggles?.reverseProxy === false ? [] : rules.reverseProxy ?? [])
+    void this.reverseProxy.configure(rules.toolToggles?.reverseProxy === false ? [] : rules.reverseProxy ?? [], this.listening)
+      .catch(error => this.emit('log', { level: 'error', message: `Reverse proxy: ${String(error)}` }))
   }
 
   setPreferences(settings: Partial<AppSettings>): void {
@@ -334,7 +336,7 @@ export class ProxyServer extends EventEmitter {
         resolve()
       })
     })
-    void this.reverseProxy.ensureListening()
+    await this.reverseProxy.ensureListening()
   }
 
   private trackSocket(socket: net.Socket): void {
@@ -359,9 +361,14 @@ export class ProxyServer extends EventEmitter {
 
   private async stopListener(): Promise<void> {
     await this.startTask?.catch(() => undefined)
+    // Rules applied while shutdown awaits sockets must not reopen listeners.
+    this.listening = false
     await this.socksTask.catch(() => undefined)
     await this.socks.stop()
+    await this.reverseProxy.stopAll()
     if (!this.server) {
+      for (const socket of this.openSockets) socket.destroy()
+      this.openSockets.clear()
       closeUpstreamConnections()
       await this.scripts.dispose()
       return
@@ -370,7 +377,6 @@ export class ProxyServer extends EventEmitter {
     this.server = null
     this.listening = false
     this.attribution.stopWarm()
-    await this.reverseProxy.stopAll()
     // stop accepting new work, then tear down live tunnels: established
     // CONNECT/WS pipes and the SOCKS listener used to survive stop(), keeping
     // traffic forwardable and server.close() pending forever
@@ -593,8 +599,9 @@ export class ProxyServer extends EventEmitter {
 
   private handleConnect(req: IncomingMessage, clientSocket: Socket, head: Buffer): void {
     const target = req.url ?? ''
-    const [host, portStr] = target.split(':')
-    const port = parseInt(portStr ?? '443', 10) || 443
+    let host: string, port: number
+    try { ({ host, port } = parseAuthority(target, 443)) }
+    catch { clientSocket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n'); return }
     this.openTunnel(clientSocket, host, port, head, {
       via: 'http',
       target,
@@ -617,7 +624,7 @@ export class ProxyServer extends EventEmitter {
     resolvedClient?: AttributionResult | null
   ): void {
     const isHttp = meta.via === 'http'
-    const target = meta.target ?? `${host}:${port}`
+    const target = meta.target ?? `${formatHost(host)}:${port}`
     const localPort = localClientPort(clientSocket)
     const rules = this.rules.getRules()
     const requiresClient = localPort > 0 && rules?.sslBypassApps?.some(name => !rules.sslBypassDisabledApps?.includes(name))
@@ -936,15 +943,13 @@ export class ProxyServer extends EventEmitter {
   private handlePlainUpgrade(req: IncomingMessage, clientSocket: Socket, head: Buffer): void {
     // ws:// proxy: absolute-URI form
     const url = req.url ?? ''
-    const m = /^(\w+):\/\/([^/:]+)(?::(\d+))?(\/.*)?$/.exec(url)
-    if (!m) {
-      clientSocket.destroy()
-      return
-    }
-    const scheme = m[1] === 'wss' ? 'wss' : 'ws'
-    const host = m[2]
-    const port = m[3] ? parseInt(m[3], 10) : scheme === 'wss' ? 443 : 80
-    const pathUrl = m[4] ?? '/'
+    let parsed: URL
+    try { parsed = new URL(url); if (!['http:', 'https:', 'ws:', 'wss:'].includes(parsed.protocol)) throw new Error() }
+    catch { clientSocket.destroy(); return }
+    const scheme = ['https:', 'wss:'].includes(parsed.protocol) ? 'wss' : 'ws'
+    const host = parsed.hostname.replace(/^\[|\]$/g, '')
+    const port = Number(parsed.port) || (scheme === 'wss' ? 443 : 80)
+    const pathUrl = parsed.pathname + parsed.search
     const clientPort = localClientPort(clientSocket)
     const clientProcess = this.attribution.lookup(clientPort)?.processName
     this.establishWebSocket(req, clientSocket, head, scheme, host, port, pathUrl, clientProcess, undefined, this.attribution.lookupAsync(clientPort))
@@ -998,10 +1003,21 @@ export class ProxyServer extends EventEmitter {
     void clientInfo?.then((client) => { if (client) this.capture.update(transaction.id, { client }) }).catch(() => undefined)
     this.capture.setState(transaction.id, 'active')
 
+    const match = { scheme, host, port, method: req.method ?? 'GET', path: pathUrl }
+    if (this.rules.isHidden(match)) this.capture.setHidden(transaction.id)
+    const blocked = this.rules.isBlocked(match)
+    if (blocked) {
+      const status = blocked.statusCode ?? 403
+      this.capture.update(transaction.id, { response: { status, statusMessage: 'Blocked', httpVersion: '1.1', headers: [], bodySize: 0 } })
+      this.capture.setState(transaction.id, 'complete')
+      clientSocket.end(`HTTP/1.1 ${status} Blocked\r\nContent-Length: 0\r\nConnection: close\r\n\r\n`)
+      return
+    }
+
     const headers = { ...req.headers }
     delete headers['proxy-connection']
     delete headers['proxy-authorization']
-    headers.host = host + (port && !((scheme === 'wss' && port === 443) || (scheme === 'ws' && port === 80)) ? ':' + port : '')
+    headers.host = formatHost(host) + (port && !((scheme === 'wss' && port === 443) || (scheme === 'ws' && port === 80)) ? ':' + port : '')
 
     const connectOpts: tls.ConnectionOptions & { lookup?: unknown } = {
       rejectUnauthorized: false
@@ -1044,6 +1060,7 @@ export class ProxyServer extends EventEmitter {
       let buf = ''
       const onHandshake = (d: Buffer) => {
         buf += d.toString('latin1')
+        if (!buf.includes('\r\n\r\n') && buf.length > 64 * 1024) { upstreamSocket.destroy(new Error('upstream upgrade head too large')); return }
         if (buf.includes('\r\n\r\n')) {
           clearTimeout(upgradeTimer)
           upstreamSocket.off('data', onHandshake)
@@ -1064,7 +1081,7 @@ export class ProxyServer extends EventEmitter {
               // script onWebSocketMessage hooks switch the pipe to rewrite mode;
               // the scope re-evaluates each WS script per connection so top-level
               // state is per-connection, matching Proxyman
-              const wsUrl = `${scheme}://${host}${pathUrl || '/'}`
+              const wsUrl = fullUrl({ ...match, path: pathUrl || '/' })
               const wsScope = self.scripts.hasWebSocketHooks() ? self.scripts.createWsScope(wsUrl, {flow:scriptFlow(self.capture.get(transaction.id) ?? transaction),handshake:{method:transaction.request.method,headers:transaction.request.headers,status,statusMessage:transaction.response?.statusMessage,responseHeaders:respHeaders}}) : null
               const wsHook: WsMessageHook | undefined = wsScope
                 ? (input: Parameters<WsMessageHook>[0]) => wsScope({ ...input, url: wsUrl })
@@ -1074,7 +1091,8 @@ export class ProxyServer extends EventEmitter {
               self.ws.pipe(clientSocket, upstreamSocket, { transactionId: transaction.id, deflate, hooks: wsHook })
             } else {
             clientSocket.write(Buffer.from(buf, 'latin1'))
-            self.capture.setState(transaction.id, 'complete')
+            upstreamSocket.once('end', () => self.capture.setState(transaction.id, 'complete'))
+            upstreamSocket.pipe(clientSocket)
           }
         }
       }

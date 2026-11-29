@@ -1,3 +1,4 @@
+import { formatHost } from '../shared/url'
 import { clientTLSIdentityFor } from './client-tls-match'
 import { rejectDistrustedServer, assertServerCertificate } from './certificate-policy'
 // Unified upstream forwarding shared by the HTTP/1.1 relay, the h2 relay and
@@ -412,7 +413,7 @@ export function buildUpstreamHeaderObject(req: UpstreamRequest): Record<string, 
     const prev = out[h.name]
     out[h.name] = prev !== undefined ? (Array.isArray(prev) ? [...prev, h.value] : [prev, h.value]) : h.value
   }
-  out['Host'] = req.preserveHostHeader ? req.headers.find((h) => h.name.toLowerCase() === 'host')?.value || req.host : req.port && !isDefaultPort(req.scheme, req.port) ? `${req.host}:${req.port}` : req.host
+  out['Host'] = req.preserveHostHeader ? req.headers.find((h) => h.name.toLowerCase() === 'host')?.value || formatHost(req.host) : req.port && !isDefaultPort(req.scheme, req.port) ? `${formatHost(req.host)}:${req.port}` : formatHost(req.host)
   if (Buffer.isBuffer(req.body)) {
     if (req.body.length > 0) out['Content-Length'] = String(req.body.length)
   } else if (req.contentLength != null && req.contentLength > 0) {
@@ -454,7 +455,7 @@ export interface OpenUpstreamOptions {
 export async function openUpstreamStream(deps: UpstreamDeps, req: UpstreamRequest, t: Transaction | null, opts: OpenUpstreamOptions = {}): Promise<UpstreamStream> {
   const config = externalProxyFor(deps, req.host, req.port)
   if (!config?.pacUrl) return openUpstreamCandidate(deps,req,t,opts)
-  const candidates = await pacCandidates(config, `${req.scheme}://${req.host}:${req.port}${req.path}`)
+  const candidates = await pacCandidates(config, `${req.scheme}://${formatHost(req.host)}:${req.port}${req.path}`)
   let failure: unknown
   for (const candidate of candidates) {
     req.signal?.throwIfAborted()
@@ -545,7 +546,7 @@ export async function forwardBuffered(
 
 async function openViaHttp1(deps: UpstreamDeps, req: UpstreamRequest, t: Transaction | null): Promise<UpstreamStream> {
   const tracker = new TimingTracker()
-  const ep = await resolveExternalProxyFor(deps, req.host, req.port, `${req.scheme}://${req.host}:${req.port}${req.path}`)
+  const ep = await resolveExternalProxyFor(deps, req.host, req.port, `${req.scheme}://${formatHost(req.host)}:${req.port}${req.path}`)
   const headers = buildUpstreamHeaderObject(req)
 
   let requestOpts: https.RequestOptions
@@ -584,7 +585,7 @@ async function openViaHttp1(deps: UpstreamDeps, req: UpstreamRequest, t: Transac
       requestOpts = {
         host: ep.host,
         port: ep.port,
-        path: `http://${req.host}${isDefaultPort('http', req.port) ? '' : ':' + req.port}${req.path}`,
+        path: `http://${formatHost(req.host)}${isDefaultPort('http', req.port) ? '' : ':' + req.port}${req.path}`,
         method: req.method,
         headers,
         agent: false,
@@ -718,8 +719,8 @@ function waitForH2Settings(session: http2.ClientHttp2Session, signal?: AbortSign
 
 async function openViaH2(deps: UpstreamDeps, req: UpstreamRequest, t: Transaction | null, h2c: boolean, attempt: { started: boolean }): Promise<UpstreamStream> {
   const tracker = new TimingTracker()
-  const authority = `${req.scheme}://${req.host}:${req.port}`
-  const ep = await resolveExternalProxyFor(deps, req.host, req.port, `${req.scheme}://${req.host}:${req.port}${req.path}`)
+  const authority = `${req.scheme}://${formatHost(req.host)}:${req.port}`
+  const ep = await resolveExternalProxyFor(deps, req.host, req.port, `${req.scheme}://${formatHost(req.host)}:${req.port}${req.path}`)
   const connectOpts: Record<string, unknown> = { rejectUnauthorized: false }
   let addressKey = ''
   let identityKey = 'none'
@@ -802,7 +803,7 @@ async function openViaH2(deps: UpstreamDeps, req: UpstreamRequest, t: Transactio
     headers[':method'] = req.method
     headers[':path'] = req.path
     headers[':scheme'] = req.scheme
-    headers[':authority'] = req.preserveHostHeader ? req.headers.find((h) => h.name.toLowerCase() === 'host')?.value || req.host : req.port && !isDefaultPort(req.scheme, req.port) ? `${req.host}:${req.port}` : req.host
+    headers[':authority'] = req.preserveHostHeader ? req.headers.find((h) => h.name.toLowerCase() === 'host')?.value || formatHost(req.host) : req.port && !isDefaultPort(req.scheme, req.port) ? `${formatHost(req.host)}:${req.port}` : formatHost(req.host)
     for (const h of req.headers) {
       const lower = h.name.toLowerCase()
       if (lower === 'host' || isHopByHop(h.name) || lower === 'content-length') continue

@@ -26,7 +26,9 @@ try {
   const response = await request({ type: 'compose', method: 'GET', url: `http://127.0.0.1:${port}/`, headers: [] })
   const id = response.transaction.id
   const first = (await request({ type: 'getDetailUpdate', id })).update
-  check('initial detail includes the captured body', first.transaction.response.body.length > 1024 * 1024)
+  check('initial detail contains a bounded preview', Buffer.from(first.transaction.response.body, 'base64').length === 256 * 1024)
+  const full = await request({ type: 'getDetail', id, fullBodies: true })
+  check('full detail retains the complete captured body', Buffer.from(full.transaction.response.body, 'base64').length === 1024 * 1024)
   const unchanged = (await request({ type: 'getDetailUpdate', id, version: first.version })).update
   check('unchanged revision has no transaction payload', !('transaction' in unchanged))
   check('unchanged revision stays stable', unchanged.version === first.version)

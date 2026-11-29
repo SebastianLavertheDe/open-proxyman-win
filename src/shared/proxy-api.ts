@@ -76,6 +76,8 @@ export interface ProxyApi {
   openData(opts: { title?: string; extensions?: string[] }): Promise<{ ok: boolean; base64?: string; message?: string }>
   clipboardReadText(): Promise<string>
   sessionAutosave(payload: unknown): Promise<{ ok: boolean }>
+  sessionAutosaveReady(ready: boolean): void
+  sessionPreparedQuit(id: number, error?: string): void
   scriptingNpmInstall(packages: string): Promise<{ ok: boolean; message: string }>
   scriptingImportFile(): Promise<string | null>
   scriptingAssets(): Promise<Record<string, string>>

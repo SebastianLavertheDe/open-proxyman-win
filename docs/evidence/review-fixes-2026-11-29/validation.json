@@ -1,0 +1,184 @@
+{
+  "date": "2026-11-29",
+  "reviewedCommit": "276007c51582550572edc9cefc94b7eb920609fb",
+  "fixedIssues": [
+    {
+      "id": "system-proxy-rollback",
+      "priority": "P1",
+      "title": "系统代理接管中途失败后未回滚",
+      "status": "fixed"
+    },
+    {
+      "id": "system-proxy-race",
+      "priority": "P1",
+      "title": "并发接管覆盖原系统代理备份",
+      "status": "fixed"
+    },
+    {
+      "id": "paused-recording",
+      "priority": "P1",
+      "title": "停止录制仍保存并推送流量",
+      "status": "fixed"
+    },
+    {
+      "id": "mcp-redaction",
+      "priority": "P1",
+      "title": "MCP 默认脱敏遗漏结构化敏感数据",
+      "status": "fixed"
+    },
+    {
+      "id": "storage-toggle-export",
+      "priority": "P1",
+      "title": "切换磁盘存储会导致完整导出静默丢字节",
+      "status": "fixed"
+    },
+    {
+      "id": "reverse-upload-truncation",
+      "priority": "P1",
+      "title": "反向代理上传截断后仍标记完整",
+      "status": "fixed"
+    },
+    {
+      "id": "stopped-reverse-listener",
+      "priority": "P1",
+      "title": "引擎停止后规则更新重新开放反向代理端口",
+      "status": "fixed"
+    },
+    {
+      "id": "mcp-ui-stale-state",
+      "priority": "P1",
+      "title": "MCP 改动未同步前端，后续界面编辑覆盖规则",
+      "status": "fixed"
+    },
+    {
+      "id": "protobuf-exponential",
+      "priority": "P1",
+      "title": "Protobuf 重复递归解析造成指数级阻塞",
+      "status": "fixed"
+    },
+    {
+      "id": "custom-certificate-formats",
+      "priority": "P2",
+      "title": "合法 P12 和 DER 自定义证书无法导入",
+      "status": "fixed"
+    },
+    {
+      "id": "custom-certificate-key-match",
+      "priority": "P2",
+      "title": "导入证书未校验证书与私钥匹配",
+      "status": "fixed"
+    },
+    {
+      "id": "ipv6-authority-parsing",
+      "priority": "P2",
+      "title": "IPv6 authority 按冒号拆分错误",
+      "status": "fixed"
+    },
+    {
+      "id": "websocket-block-bypass",
+      "priority": "P2",
+      "title": "WebSocket 升级绕过 Block/Allow 规则",
+      "status": "fixed"
+    },
+    {
+      "id": "websocket-script-port",
+      "priority": "P2",
+      "title": "WebSocket 脚本匹配URL遗漏非默认端口",
+      "status": "fixed"
+    },
+    {
+      "id": "websocket-rejection-body",
+      "priority": "P2",
+      "title": "WebSocket 拒绝升级响应丢失后续响应体",
+      "status": "fixed"
+    },
+    {
+      "id": "reverse-disconnect",
+      "priority": "P2",
+      "title": "反向代理未随下游断开终止上游",
+      "status": "fixed"
+    },
+    {
+      "id": "reverse-tls-no-sni",
+      "priority": "P2",
+      "title": "反向代理TLS监听器没有默认服务器证书",
+      "status": "fixed"
+    },
+    {
+      "id": "cli-invalid-json-shape",
+      "priority": "P2",
+      "title": "CLI JSON null 触发未处理异常",
+      "status": "fixed"
+    },
+    {
+      "id": "body-search-preview-only",
+      "priority": "P2",
+      "title": "正文过滤仅检索内存预览导致漏报",
+      "status": "fixed"
+    },
+    {
+      "id": "sidebar-csv-json",
+      "priority": "P2",
+      "title": "侧边栏CSV导出经过JSON编码",
+      "status": "fixed"
+    },
+    {
+      "id": "duplicate-import-ids",
+      "priority": "P2",
+      "title": "重复会话ID导致列表与详情索引不一致",
+      "status": "fixed"
+    },
+    {
+      "id": "quit-autosave",
+      "priority": "P2",
+      "title": "退出时最后一次自动保存无法完成",
+      "status": "fixed"
+    },
+    {
+      "id": "column-migration",
+      "priority": "P3",
+      "title": "状态图标列无法与ID列独立隐藏",
+      "status": "fixed"
+    }
+  ],
+  "checks": {
+    "typecheck": "passed",
+    "productionBuild": "passed",
+    "unit": {
+      "files": 53,
+      "passed": 762,
+      "failed": 0
+    },
+    "integration": {
+      "suites": 35,
+      "passedSuites": 35,
+      "failedSuites": 0,
+      "parsedPassedAssertions": 413
+    },
+    "dependencyAudit": {
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 0,
+      "critical": 0,
+      "total": 0
+    },
+    "windowsX64UnpackedBuild": "passed",
+    "packagedApplicationSmoke": [
+      "packaged headless startup",
+      "MCP authenticated request",
+      "engine local compose and capture",
+      "clean shutdown and handshake cleanup"
+    ]
+  },
+  "notRun": [
+    "installer installation",
+    "Android device trust",
+    "current user certificate trust modification"
+  ],
+  "notes": [
+    "System proxy failure tests use a mocked registry.",
+    "GUI and packaged smoke runs use temporary profiles and disable system proxy takeover.",
+    "Autosave remains capped at 300 transactions / 48 MiB and marks truncation."
+  ]
+}

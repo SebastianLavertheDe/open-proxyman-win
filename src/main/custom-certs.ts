@@ -5,17 +5,18 @@
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import * as forge from 'node-forge'
+import { createPrivateKey, X509Certificate } from 'node:crypto'
 import type { CustomHostCertificate, CustomCertificatesState } from '@shared/protocol'
 
 /* node-forge typings are unreliable in this project shape (see cli-handlers.ts) */
 const f = forge as unknown as {
   util: { decode64(s: string): string; encode64(s: string): string }
   asn1: { fromDer(der: string): unknown; toDer(o: unknown): { getBytes(): string } }
-  pkcs12: { fromAsn1(asn: unknown, password: string): { getBags(o: { bagType: string }): Record<string, Array<{ cert?: unknown; key?: unknown }>> } }
+  pkcs12: { pkcs12FromAsn1(asn: unknown, password: string): { getBags(o: { bagType: string }): Record<string, Array<{ cert?: unknown; key?: unknown }>> } }
   pki: {
     oids: Record<string, string>
     certificateFromPem(p: string): forge.pki.Certificate
-    certificateFromDer(d: string): forge.pki.Certificate
+    certificateFromAsn1(d: unknown): forge.pki.Certificate
     certificateToPem(c: unknown): string
     privateKeyFromPem(p: string): forge.pki.PrivateKey
     privateKeyFromDer(d: string): forge.pki.PrivateKey
@@ -82,25 +83,35 @@ function decodeCert(source: ImportSource): { cert: forge.pki.Certificate; keyPem
     const password = source.password ?? ''
     try {
       const der = f.util.decode64(certBuf.toString('base64'))
-      const p12 = f.pkcs12.fromAsn1(f.asn1.fromDer(der), password)
-      const certBag = p12.getBags({ bagType: f.pki.oids.certBag })[f.pki.oids.certBag]?.[0]
+      const p12 = f.pkcs12.pkcs12FromAsn1(f.asn1.fromDer(der), password)
+      const certBags = p12.getBags({ bagType: f.pki.oids.certBag })[f.pki.oids.certBag] ?? []
       const keyBag = p12.getBags({ bagType: f.pki.oids.pkcs8ShroudedKeyBag })[f.pki.oids.pkcs8ShroudedKeyBag]?.[0]
-      if (!certBag?.cert || !keyBag?.key) throw new Error('missing bags')
-      cert = certBag.cert as forge.pki.Certificate
-      return { cert, keyPem: f.pki.privateKeyToPem(keyBag.key) }
+        ?? p12.getBags({ bagType: f.pki.oids.keyBag })[f.pki.oids.keyBag]?.[0]
+      if (!keyBag?.key) throw new Error('missing private key')
+      const keyPem = f.pki.privateKeyToPem(keyBag.key)
+      const certBag = certBags.find(bag => bag.cert && new X509Certificate(f.pki.certificateToPem(bag.cert)).checkPrivateKey(createPrivateKey(keyPem)))
+      if (!certBag?.cert) throw new Error('Certificate and private key do not match')
+      return { cert: certBag.cert as forge.pki.Certificate, keyPem }
     } catch {
       throw new Error('Invalid P12 file or incorrect password')
     }
   }
   if (looksPem) cert = f.pki.certificateFromPem(certBuf.toString('utf8'))
-  else cert = f.pki.certificateFromDer(f.asn1.fromDer(f.util.decode64(certBuf.toString('base64'))) as unknown as string)
-  const keyPem = source.keyBase64 ? Buffer.from(source.keyBase64, 'base64').toString('utf8') : ''
-  if (!keyPem.trim()) throw new Error('A private key file is required')
+  else cert = f.pki.certificateFromAsn1(f.asn1.fromDer(certBuf.toString('binary')))
+  const keyBytes = Buffer.from(source.keyBase64 ?? '', 'base64')
+  if (!keyBytes.length) throw new Error('A private key file is required')
+  let key: ReturnType<typeof createPrivateKey> | undefined
   try {
-    f.pki.privateKeyFromPem(keyPem)
+    if (keyBytes.toString().includes('-----BEGIN')) key = createPrivateKey({ key: keyBytes, passphrase: source.password })
+    else for (const type of ['pkcs8', 'pkcs1', 'sec1'] as const) {
+      try { key = createPrivateKey({ key: keyBytes, format: 'der', type, passphrase: source.password }); break } catch { /* try the next DER key encoding */ }
+    }
+    if (!key) throw new Error('Invalid private key')
   } catch {
-    throw new Error('Invalid private key (PEM)')
+    throw new Error('Invalid private key or incorrect password')
   }
+  if (!new X509Certificate(f.pki.certificateToPem(cert)).checkPrivateKey(key)) throw new Error('Certificate and private key do not match')
+  const keyPem = key.export({ format: 'pem', type: 'pkcs8' }).toString()
   return { cert, keyPem }
 }
 
@@ -121,6 +132,7 @@ export class CustomCertStore {
         this.rootKeyPem = fs.readFileSync(rootKeyPath, 'utf8')
         f.pki.certificateFromPem(this.rootCertPem)
         f.pki.privateKeyFromPem(this.rootKeyPem)
+        if (!new X509Certificate(this.rootCertPem).checkPrivateKey(createPrivateKey(this.rootKeyPem))) throw new Error('Certificate and private key do not match')
       }
     } catch {
       this.rootCertPem = ''

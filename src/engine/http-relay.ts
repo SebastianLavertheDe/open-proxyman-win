@@ -2,6 +2,7 @@ import { mapLocalResponse } from './map-local'
 import { scriptFlow, applyScriptStyle, scriptRequest, readScriptBody } from './script-flow'
 import { processLocalResponse } from './local-response'
 import { mapRemoteDestination } from '../shared/mapping'
+import { formatHost, parseAuthority, parseHttpTarget } from '../shared/url'
 // HTTP/1.x relay with capture, rule application and upstream forwarding.
 //
 // Responses are streamed to the client when no response-side modification tool
@@ -177,20 +178,16 @@ export class HttpRelay {
     const scripts = this.env.scripts
     let host = meta.connectHost ?? clientHeaderLookup(headerEntries, 'host') ?? ''
     let port = meta.connectPort ?? (meta.scheme === 'https' ? 443 : 80)
-    if (host.includes(':')) {
-      const [h, p] = host.split(':')
-      host = h
-      if (!meta.connectPort) port = parseInt(p, 10) || port
-    }
+    if (!meta.connectHost && host) ({ host, port } = parseAuthority(host, port))
     // Plain proxy requests carry absolute URI
     let urlPath = req.url ?? '/'
     let scheme = meta.scheme
-    const absMatch = /^(https?):\/\/([^/:]+)(?::(\d+))?(\/.*)?$/.exec(urlPath)
-    if (absMatch) {
-      scheme = absMatch[1] as 'http' | 'https'
-      host = absMatch[2]
-      port = absMatch[3] ? parseInt(absMatch[3], 10) : scheme === 'https' ? 443 : 80
-      urlPath = absMatch[4] ?? '/'
+    if (/^https?:\/\//i.test(urlPath)) {
+      const absolute = new URL(urlPath)
+      scheme = absolute.protocol === 'https:' ? 'https' : 'http'
+      host = absolute.hostname.replace(/^\[|\]$/g, '')
+      port = Number(absolute.port) || (scheme === 'https' ? 443 : 80)
+      urlPath = absolute.pathname + absolute.search
     }
 
     let method = (req.method ?? 'GET').toUpperCase()
@@ -236,7 +233,7 @@ export class HttpRelay {
         match.host = host
         match.port = port
         match.scheme = scheme
-        url = `${scheme}://${host}${port && !isDefaultPortFor(scheme, port) ? ':' + port : ''}${urlPath}`
+        url = `${scheme}://${formatHost(host)}${port && !isDefaultPortFor(scheme, port) ? ':' + port : ''}${urlPath}`
         t.request.host = host
         t.request.port = port
         t.request.scheme = scheme
@@ -451,19 +448,19 @@ export class HttpRelay {
     // Another Host template) wins over Map Remote; Host header follows the
     // new target like a breakpoint retarget does
     if (scriptUrl) {
-      const sp = /^(\w+):\/\/([^/:]+)(?::(\d+))?((?:\/.*)?)$/.exec(scriptUrl)
+      const sp = parseHttpTarget(scriptUrl)
       if (sp) {
-        upstreamScheme = sp[1] as 'http' | 'https'
-        upstreamHost = sp[2]
-        upstreamPort = sp[3] ? parseInt(sp[3], 10) : upstreamScheme === 'https' ? 443 : 80
-        urlPath = sp[4] || '/'
+        upstreamScheme = sp.scheme
+        upstreamHost = sp.host
+        upstreamPort = sp.port
+        urlPath = sp.path
         url = scriptUrl
         match.host = upstreamHost
         match.port = upstreamPort
         match.path = urlPath
         match.scheme = upstreamScheme
         if (!scriptPreserveHostHeader) headerEntries = headerEntries.filter((h) => h.name.toLowerCase() !== 'host')
-        const hostVal = !isDefaultPortFor(upstreamScheme, upstreamPort) ? `${upstreamHost}:${upstreamPort}` : upstreamHost
+        const hostVal = !isDefaultPortFor(upstreamScheme, upstreamPort) ? `${formatHost(upstreamHost)}:${upstreamPort}` : formatHost(upstreamHost)
         if (!scriptPreserveHostHeader) headerEntries.push({ name: 'Host', value: hostVal })
         t.request.host = upstreamHost
         t.request.port = upstreamPort
@@ -539,12 +536,12 @@ export class HttpRelay {
       bpHeaders = paused.headers
       bpBody = paused.body
       if (paused.url) {
-        const up = /^(\w+):\/\/([^/:]+)(?::(\d+))?((?:\/.*)?)$/.exec(paused.url)
+        const up = parseHttpTarget(paused.url)
         if (up) {
-          upstreamScheme = up[1] as 'http' | 'https'
-          upstreamHost = up[2]
-          upstreamPort = up[3] ? parseInt(up[3], 10) : upstreamScheme === 'https' ? 443 : 80
-          urlPath = up[4] || '/'
+          upstreamScheme = up.scheme
+          upstreamHost = up.host
+          upstreamPort = up.port
+          urlPath = up.path
           url = paused.url
           match.host = upstreamHost
           match.port = upstreamPort
@@ -552,7 +549,7 @@ export class HttpRelay {
           match.scheme = upstreamScheme
           // keep the Host header aligned with the new target
           bpHeaders = bpHeaders.filter((h) => h.name.toLowerCase() !== 'host')
-          const hostVal = upstreamPort && !isDefaultPortFor(upstreamScheme, upstreamPort) ? `${upstreamHost}:${upstreamPort}` : upstreamHost
+          const hostVal = upstreamPort && !isDefaultPortFor(upstreamScheme, upstreamPort) ? `${formatHost(upstreamHost)}:${upstreamPort}` : formatHost(upstreamHost)
           bpHeaders.push({ name: 'Host', value: hostVal })
           t.request.path = urlPath
           t.request.host = upstreamHost
@@ -1028,6 +1025,7 @@ export class HttpRelay {
     const t = this.env.capture.createTransaction({
       scheme,
       contentType: opts.headers.find((h) => h.name.toLowerCase() === 'content-type')?.value,
+      explicit: true,
       client: { processName: 'OpenProxyman' },
       request: {
         method: opts.method.toUpperCase(),

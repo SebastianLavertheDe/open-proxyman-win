@@ -5,7 +5,7 @@
 // archive — ZIP of per-flow JSON, see proxymanlogv2.ts), 'raw' (plain text).
 import * as fs from 'node:fs'
 import * as path from 'node:path'
-import * as forge from 'node-forge'
+import { importClientIdentity } from './client-identity'
 import type { EngineHost } from './engine-host'
 import type { SystemProxyManager } from './system-proxy'
 import type { Rules, Transaction } from '@shared/protocol'
@@ -161,39 +161,12 @@ export function createCliHandlers(deps: CliHandlerDeps): CliCommandHandler {
         if (action === 'add' || action === 'replace') {
           const certPath = str(params.certificate_path)
           const password = str(params.password)
-          if (!certPath || !password) throw new Error('custom-cert add/replace requires --certificate_path and --password')
-          let pem: string
-          let keyPem: string
-          try {
-            // node-forge typings are unreliable in this project shape (see certs.ts)
-            const f = forge as unknown as {
-              util: { decode64(s: string): string }
-              asn1: { fromDer(der: string): unknown }
-              pkcs12: { fromAsn1(asn: unknown, password: string): { getBags(o: { bagType: string }): Record<string, Array<{ cert?: unknown; key?: unknown }>> } }
-              pki: { oids: Record<string, string>; certificateToPem(c: unknown): string; privateKeyToPem(k: unknown): string }
-            }
-            const der = f.util.decode64(fs.readFileSync(certPath).toString('base64'))
-            const p12 = f.pkcs12.fromAsn1(f.asn1.fromDer(der), password)
-            const certBag = p12.getBags({ bagType: f.pki.oids.certBag })[f.pki.oids.certBag]?.[0]
-            const keyBag = p12.getBags({ bagType: f.pki.oids.pkcs8ShroudedKeyBag })[f.pki.oids.pkcs8ShroudedKeyBag]?.[0]
-            if (!certBag?.cert || !keyBag?.key) throw new Error('missing bags')
-            pem = f.pki.certificateToPem(certBag.cert)
-            keyPem = f.pki.privateKeyToPem(keyBag.key)
-          } catch {
-            throw new Error('Invalid P12 file or incorrect password')
-          }
-          const outDir = path.join(deps.dataDir(), 'custom-certificates')
-          fs.mkdirSync(outDir, { recursive: true })
-          const safeHost = host.replace(/[^\w.-]/g, '_')
-          const certOut = path.join(outDir, `${safeHost}-${port}.pem`)
-          const keyOut = path.join(outDir, `${safeHost}-${port}.key`)
-          fs.writeFileSync(certOut, pem)
-          fs.writeFileSync(keyOut, keyPem)
+          if (!certPath) throw new Error('custom-cert add/replace requires --certificate_path')
+          const identity = await importClientIdentity(deps.dataDir(), { host, port, mode: 'p12', certPath, passphrase: password })
           let rules = current
           if (action === 'replace') rules = removeMatching(current).rules
-          const identity = { id: `cli-${Date.now().toString(36)}`, host, certPath: certOut, keyPath: keyOut }
           await deps.applyRules({ ...rules, clientTLSIdentities: [...rules.clientTLSIdentities, identity] })
-          return { added: true, host, port, certificate_path: certOut }
+          return { added: true, host, port, certificate_path: identity.certPath }
         }
         throw new Error("custom-cert action must be add|replace|remove")
       }

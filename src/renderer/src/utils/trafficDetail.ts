@@ -23,10 +23,17 @@ export function approxTransactionBytes(t: Transaction): number {
 
 /** Detail for saving: locally imported rows come from the store cache, live
  * rows from the engine; missing rows resolve to null instead of failing. */
-export function getDetailForSave(id: string): Promise<Transaction | null> {
+export function getDetailForSave(id: string, allowIncomplete = false): Promise<Transaction | null> {
   const local = trafficStore.localDetail(id)
   if (local) return Promise.resolve(local)
-  return api.engineGetDetail(id, true).catch(error => {if (/not found|no longer|gone/i.test(String(error))) return null; throw error})
+  return api.engineGetDetail(id, true).catch(async error => {
+    if (/not found|no longer|gone/i.test(String(error))) return null
+    if (allowIncomplete) {
+      const preview = await api.engineGetDetail(id)
+      if (preview && [preview.request, preview.response].some(message => message?.bodyStorage?.complete === false)) return preview
+    }
+    throw error
+  })
 }
 
 export interface DetailsFetchResult {
@@ -46,7 +53,7 @@ export interface DetailsFetchResult {
  * - `maxBytes` set: stop at the budget (autosave snapshots are capped by
  *   design); `truncated` tells the caller the result is partial.
  */
-export async function getDetailsForIds(ids: string[], opts: { maxBytes?: number } = {}): Promise<DetailsFetchResult> {
+export async function getDetailsForIds(ids: string[], opts: { maxBytes?: number; allowIncomplete?: boolean } = {}): Promise<DetailsFetchResult> {
   const out: Transaction[] = []
   let bytes = 0
   let truncated = false
@@ -54,9 +61,10 @@ export async function getDetailsForIds(ids: string[], opts: { maxBytes?: number 
   for (let i = 0; i < ids.length; i += batchSize) {
     if (opts.maxBytes !== undefined && opts.maxBytes - bytes < 4096) { truncated = true; break }
     const batch = ids.slice(i, i + batchSize)
-    const details = await Promise.all(batch.map(getDetailForSave))
+    const details = await Promise.all(batch.map(id => getDetailForSave(id, opts.allowIncomplete)))
     for (const d of details) {
       if (!d) continue
+      if ([d.request, d.response].some(message => message?.bodyStorage?.complete === false)) truncated = true
       const size = approxTransactionBytes(d)
       if (opts.maxBytes !== undefined && size > opts.maxBytes - bytes) {
         // does not fit the remaining budget: skip this detail, keep scanning —

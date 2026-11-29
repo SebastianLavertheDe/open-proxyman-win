@@ -2,6 +2,7 @@ import { mapLocalResponse } from './map-local'
 import { scriptFlow, applyScriptStyle, scriptRequest, readScriptBody } from './script-flow'
 import { processLocalResponse } from './local-response'
 import { mapRemoteDestination } from '../shared/mapping'
+import { formatHost, parseAuthority, parseHttpTarget } from '../shared/url'
 // HTTP/2 support: ALPN-negotiated h2 termination for intercepted TLS
 // connections, upstream forwarding through the shared upstream module
 // (h2 preferred when the client spoke h2, HTTP/1.1 fallback), streaming
@@ -95,14 +96,8 @@ export async function handleH2Stream(
   let method = String(headers[':method'] ?? 'GET').toUpperCase()
   let urlPath = String(headers[':path'] ?? '/')
   const authority = String(headers[':authority'] ?? headers['host'] ?? '')
-  let host = authority
-  let port = 443
-  if (authority.includes(':')) {
-    const [h, p] = authority.split(':')
-    host = h
-    const parsed = parseInt(p, 10)
-    if (!Number.isNaN(parsed) && parsed > 0) port = parsed
-  }
+  let scheme: 'http' | 'https' = String(headers[':scheme'] ?? 'https') === 'http' ? 'http' : 'https'
+  let { host, port } = parseAuthority(authority, scheme === 'http' ? 80 : 443)
 
   // Merge pseudo-header info into plain headers; drop h2 connection-specific ones.
   const headerEntries: HeaderEntry[] = []
@@ -115,7 +110,6 @@ export async function handleH2Stream(
   if (authority && !headerEntries.some(h => h.name.toLowerCase() === 'host')) headerEntries.push({ name: 'Host', value: authority })
 
   // :scheme from the client (https for MITM'd TLS; http only for cleartext/local h2)
-  let scheme: 'http' | 'https' = String(headers[':scheme'] ?? 'https') === 'http' ? 'http' : 'https'
   const match: UrlMatchInput = { scheme, method, host, port, path: urlPath }
   const requestContentType = headerEntries.find((h) => h.name.toLowerCase() === 'content-type')?.value
   const contentType = requestContentType
@@ -165,7 +159,7 @@ export async function handleH2Stream(
       }
       match.host = host
       match.port = port
-      url = `${scheme}://${host}${port && !(scheme === 'https' && port === 443) && !(scheme === 'http' && port === 80) ? ':' + port : ''}${urlPath}`
+      url = `${scheme}://${formatHost(host)}${port && !(scheme === 'https' && port === 443) && !(scheme === 'http' && port === 80) ? ':' + port : ''}${urlPath}`
       t.request.host = host
       t.request.port = port
       env.capture.appendNote(t.id, `onConnect retarget -> ${host}:${port} (${scheme})`)
@@ -262,7 +256,7 @@ export async function handleH2Stream(
       effHeaders = out.headers
       scriptPreserveHostHeader = out.preserveHostHeader
       effBody = out.bodyFilePath ? await readScriptBody(out.bodyFilePath) : out.body
-      if (out.url) { const target=new URL(out.url); scheme=target.protocol==='https:'?'https':'http'; host=target.hostname;port=Number(target.port)||(scheme==='https'?443:80);urlPath=target.pathname+target.search;url=target.href;Object.assign(match,{scheme,host,port,path:urlPath});Object.assign(t.request,{scheme,host,port,path:urlPath}) }
+      if (out.url) { const target=new URL(out.url); scheme=target.protocol==='https:'?'https':'http'; host=target.hostname.replace(/^\[|\]$/g,'');port=Number(target.port)||(scheme==='https'?443:80);urlPath=target.pathname+target.search;url=target.href;Object.assign(match,{scheme,host,port,path:urlPath});Object.assign(t.request,{scheme,host,port,path:urlPath}) }
       if (out.method) {method=out.method;match.method=method;t.request.method=method}
       env.capture.update(t.id, {
         request: {
@@ -426,12 +420,12 @@ export async function handleH2Stream(
     effHeaders = paused.headers
     effBody = paused.body
     if (paused.url) {
-      const up = /^(\w+):\/\/([^/:]+)(?::(\d+))?((?:\/.*)?)$/.exec(paused.url)
+      const up = parseHttpTarget(paused.url)
       if (up) {
-        upstreamScheme = up[1] as 'http' | 'https'
-        upstreamHost = up[2]
-        upstreamPort = up[3] ? parseInt(up[3], 10) : upstreamScheme === 'https' ? 443 : 80
-        urlPath = up[4] || '/'
+        upstreamScheme = up.scheme
+        upstreamHost = up.host
+        upstreamPort = up.port
+        urlPath = up.path
         url = paused.url
         match.host = upstreamHost
         match.port = upstreamPort

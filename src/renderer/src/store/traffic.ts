@@ -29,6 +29,7 @@ export interface TrafficState {
   clients: ClientEntry[]
   version: number
   filterVersion: number
+  filterSearchError: string | null
   structureVersion: number
   speedUp: number
   speedDown: number
@@ -51,6 +52,7 @@ export class TrafficStore {
     clients: [],
     version: 0,
     filterVersion: 0,
+    filterSearchError: null,
     structureVersion: 0,
     speedUp: 0,
     speedDown: 0,
@@ -219,6 +221,7 @@ export class TrafficStore {
         const idx = this.rowIndexById.get(t.id)
         if (idx !== undefined && rows[idx] === existing) rows[idx] = row
       } else {
+        this.rowIndexById.set(t.id, rows.length)
         rows.push(row)
       }
       this.state.byId.set(t.id, row)
@@ -528,6 +531,7 @@ export class TrafficStore {
   private scheduleSpecialSearch(): void {
     const clauses = this.filter.text ? collectSpecialClauses(this.filter.text) : []
     this.activeSpecialClauses = clauses
+    if (this.state.filterSearchError) { this.state.filterSearchError = null; this.emit() }
     if (clauses.length === 0) return
     const key = JSON.stringify(clauses)
     if (this.searchTimer) {
@@ -561,7 +565,11 @@ export class TrafficStore {
         if (this.autoSelect) this.selectLatestVisible()
         this.emit()
       })
-      .catch(() => undefined)
+      .catch((error) => {
+        if (seq !== this.searchSeq) return
+        this.state.filterSearchError = String(error)
+        this.emit()
+      })
       .finally(() => {
         this.searchInFlight = false
         if (this.searchAgain) this.scheduleSpecialSearch()

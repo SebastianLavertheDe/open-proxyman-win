@@ -49,6 +49,7 @@ sendToEngine({
     externalProxy: { enabled: false, host: '', port: 0, protocol: 'http' },
     clientTLSIdentities: [],
     breakpoints: [],
+    scriptExecutionMode: 'all',
     scripts: [
       {
         id: 's1',

@@ -12,15 +12,15 @@ import * as net from 'node:net'
 import type { Duplex } from 'node:stream'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { ReverseProxyRule, AccessControlConfig } from '@shared/protocol'
-import { MAX_STORED_BODY } from '@shared/limits'
 import type { CaptureStore } from './capture'
-import { headersToEntries, toBase64 } from './capture'
+import { headersToEntries } from './capture'
 import type { TimedResolver } from './dns'
 import type { CertificateAuthority } from './certs'
 import type { TLSKeyLog } from './tls-keylog'
 import { openCaptureBranch, WriteWatermark } from './upstream'
 import { waitForDrain } from './http-relay'
 import { WsInterceptor, parsePerMessageDeflate } from './websocket'
+import { formatHost } from '../shared/url'
 
 export type ReverseProxyLogSink = (level: 'info' | 'warn' | 'error', message: string) => void
 
@@ -68,6 +68,7 @@ function closeServer({ server, sockets }: ReverseProxyEntry): Promise<void> {
 export class ReverseProxyManager {
   private listeners = new Map<string, ReverseProxyEntry>()
   private lastRules: ReverseProxyRule[] = []
+  private operations: Promise<void> = Promise.resolve()
   private wsInterceptor: WsInterceptor
   /** Access Control plumbing (Proxyman applies it to reverse proxy ports too) */
   private accessControlProvider: () => AccessControlConfig | undefined = () => undefined
@@ -96,10 +97,25 @@ export class ReverseProxyManager {
    * Ensure one listener per enabled rule; close listeners for rules that were
    * disabled or removed. Rules sharing a listen address collapse to one server.
    */
-  async syncRules(rules: ReverseProxyRule[]): Promise<void> {
+  syncRules(rules: ReverseProxyRule[]): Promise<void> {
+    return this.configure(rules, true)
+  }
+
+  configure(rules: ReverseProxyRule[], running: boolean): Promise<void> {
     this.lastRules = Array.isArray(rules) ? rules : []
+    const snapshot = running ? this.lastRules : []
+    return this.enqueue(() => this.synchronize(snapshot))
+  }
+
+  private enqueue(operation: () => Promise<void>): Promise<void> {
+    const task = this.operations.catch(() => undefined).then(operation)
+    this.operations = task
+    return task
+  }
+
+  private async synchronize(rules: ReverseProxyRule[]): Promise<void> {
     const wanted = new Map<string, ReverseProxyRule>()
-    for (const rule of this.lastRules) {
+    for (const rule of rules) {
       if (rule && rule.enabled) wanted.set(listenerKey(rule), rule)
     }
     for (const [key, entry] of [...this.listeners.entries()]) {
@@ -118,15 +134,14 @@ export class ReverseProxyManager {
   }
 
   /** Re-open listeners closed by stopAll (e.g. after an engine restart). */
-  async ensureListening(): Promise<void> {
-    if (this.lastRules.length > 0) await this.syncRules(this.lastRules)
+  ensureListening(): Promise<void> {
+    const snapshot = this.lastRules
+    return this.enqueue(() => this.synchronize(snapshot))
   }
 
   /** Close every reverse proxy listener. */
-  async stopAll(): Promise<void> {
-    const entries = [...this.listeners.values()]
-    this.listeners.clear()
-    await Promise.all(entries.map((entry) => closeServer(entry)))
+  stopAll(): Promise<void> {
+    return this.enqueue(() => this.synchronize([]))
   }
 
   private async open(rule: ReverseProxyRule, key: string): Promise<void> {
@@ -134,12 +149,17 @@ export class ReverseProxyManager {
     const requestHandler = (req: IncomingMessage, res: ServerResponse): void => {
       // resolve the rule per request so target edits via syncRules apply without rebinding
       const current = this.listeners.get(key)?.rule ?? rule
-      this.handle(current, req, res)
+      try { this.handle(current, req, res) }
+      catch (error) { this.log('error', String(error)); if (!res.headersSent) res.writeHead(502); res.end('Reverse proxy request failed') }
     }
+    if (rule.listenTls && !this.ca.isInitialized) throw new Error('Initialize the CA before starting a TLS reverse listener')
+    const defaultLeaf = rule.listenTls ? await this.ca.getHostCertificate(['0.0.0.0', '::'].includes(rule.listenHost) ? 'localhost' : rule.listenHost, rule.listenPort) : undefined
     const server: http.Server | https.Server =
       rule.listenTls && this.ca.isInitialized
         ? https.createServer(
             {
+              key: defaultLeaf!.keyPem,
+              cert: defaultLeaf!.certPem,
               // SNI-based leaf certificates signed by the OpenProxyman CA.
               // Leaf issuance is async (thread-pool RSA keygen); SNICallback
               // natively supports answering via cb after an await.
@@ -219,16 +239,17 @@ export class ReverseProxyManager {
       if (DROP_REQUEST_HEADERS.has(name.toLowerCase())) continue
       outHeaders[name] = value
     }
-    outHeaders['host'] = rule.preserveHostHeader && req.headers.host ? req.headers.host : `${rule.targetHost}:${rule.targetPort}`
+    outHeaders['host'] = rule.preserveHostHeader && req.headers.host ? req.headers.host : `${formatHost(rule.targetHost)}:${rule.targetPort}`
 
-    // Capture + forward the request body (buffered under the cap)
-    const reqChunks: Buffer[] = []
+    // The request body streams both to the origin and the capture store.
+    this.capture.beginRawBody(t.id)
     let reqLen = 0
     req.on('data', (chunk: Buffer) => {
       reqLen += chunk.length
-      if (reqLen <= MAX_STORED_BODY) reqChunks.push(chunk)
+      this.capture.appendRawBody(t.id, 'request', chunk)
       this.capture.bumpBodySize(t.id, 'request', reqLen)
     })
+    req.once('end', () => { this.capture.finishRawBody(t.id, 'request'); this.capture.bumpBodySize(t.id, 'request', reqLen) })
     req.on('error', () => upstreamReq.destroy())
 
     // Path rewrite (literal or regex)
@@ -268,6 +289,9 @@ export class ReverseProxyManager {
     }
 
     // DNS override resolution for the upstream target
+    let cancelled = false
+    let upstreamResponse: IncomingMessage | undefined
+    let branch: ReturnType<typeof openCaptureBranch> | undefined
     const upstreamReq = requestFn(
       {
         host: rule.targetHost,
@@ -290,6 +314,7 @@ export class ReverseProxyManager {
         }
       } as https.RequestOptions,
       (upstreamRes: IncomingMessage) => {
+        upstreamResponse = upstreamRes
         const respHeaders = headersToEntries(upstreamRes.headers).filter((h) => !isHopByHopResponse(h.name))
         const contentEncodingHeader = upstreamRes.headers['content-encoding']
         const contentEncoding = Array.isArray(contentEncodingHeader) ? contentEncodingHeader.join(', ') : (contentEncodingHeader ?? '')
@@ -310,7 +335,7 @@ export class ReverseProxyManager {
         // shared decode branch: compressed bodies decompress into capped
         // capture appends, identity is captured as-is; a failed decoder falls
         // back to raw bytes mid-stream
-        const branch = openCaptureBranch(
+        const responseBranch = branch = openCaptureBranch(
           contentEncoding,
           (chunk: Buffer) => this.capture.appendRawBody(t.id, 'response', chunk),
           (() => { this.capture.markBodyIncomplete(t.id, 'response', 'Capture decompression failed or decode queue exceeded its limit'); this.capture.appendNote(t.id, 'Capture decompression failed; full export is unavailable') })
@@ -331,7 +356,7 @@ export class ReverseProxyManager {
         })
         upstreamRes.on('data', (chunk: Buffer) => {
           received += chunk.length
-          branch.write(chunk)
+          responseBranch.write(chunk)
           watermark.queued(chunk)
           if (res.destroyed) {
             watermark.settled(chunk)
@@ -344,7 +369,8 @@ export class ReverseProxyManager {
           // wait for the async decoder flush before committing capture, and
           // END the client response — chunked responses used to never finish
           // (client hung after the full body; the record said complete)
-          void branch.end().then(() => {
+          void responseBranch.end().then(() => {
+            if (cancelled) return
             this.capture.finishRawBody(t.id, 'response')
             this.capture.appendNote(t.id, `reverse-proxy upstream ${scheme} responded ${upstreamRes.statusCode}, ${received}B`)
             this.capture.setState(t.id, 'complete')
@@ -357,6 +383,16 @@ export class ReverseProxyManager {
         })
       }
     )
+    upstreamReq.setTimeout(120_000, () => upstreamReq.destroy(new Error('Reverse proxy upstream timeout')))
+    res.once('close', () => {
+      if (res.writableFinished) return
+      cancelled = true
+      branch?.abort()
+      upstreamResponse?.destroy()
+      upstreamReq.destroy()
+      this.capture.update(t.id, { error: 'Downstream disconnected' })
+      this.capture.setState(t.id, 'failure')
+    })
     upstreamReq.on('error', (err: Error) => {
       this.capture.update(t.id, { error: err.message })
       this.capture.setState(t.id, 'failure')
@@ -368,13 +404,6 @@ export class ReverseProxyManager {
       }
     })
     void req.pipe(upstreamReq)
-    // finish request body capture once fully sent upstream
-    upstreamReq.on('close', () => {
-      if (reqLen > 0) {
-        const data = Buffer.concat(reqChunks)
-        this.capture.update(t.id, { request: { ...t.request, body: toBase64(data), bodySize: reqLen } })
-      }
-    })
   }
 
   /**
@@ -514,9 +543,9 @@ export class ReverseProxyManager {
             clientSocket.write(headText + '\r\n\r\n')
             if (rest.length > 0) clientSocket.write(rest)
             this.capture.appendNote(t.id, `reverse-proxy ws upgrade refused (${status})`)
-            this.capture.setState(t.id, 'complete')
-            clientSocket.end()
-            socket.destroy()
+            // The origin may send its error response body in later packets.
+            socket.once('end', () => this.capture.setState(t.id, 'complete'))
+            socket.pipe(clientSocket)
             return
           }
           // replay the 101 head to the client, then pipe both directions

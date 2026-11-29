@@ -23,7 +23,7 @@ it.each([true, false])('honors restorePreviousProxy=%s without touching the real
   calls.length = 0
   await manager.restore(restorePrevious)
   const changes = calls.filter((call) => call.file === 'reg')
-  const enable = changes.find((call) => call.args.includes('ProxyEnable'))!
+  const enable = changes.filter((call) => call.args.includes('ProxyEnable')).at(-1)!
   expect(enable.args[enable.args.indexOf('/d') + 1]).toBe(restorePrevious ? '0x1' : '0x0')
   expect(changes.some((call) => call.args.includes('AutoConfigURL'))).toBe(restorePrevious)
   expect(manager.isOverridden).toBe(false)

@@ -64,7 +64,7 @@ function normalizeColumns(raw?: string[]): string[] {
   if (!raw || raw.length === 0) return DEFAULT_COLUMNS
   const hadLegacyIdx = raw.includes('idx')
   let ids = raw.map((c) => LEGACY_COLUMN_MAP[c] ?? c)
-  if (hadLegacyIdx || raw.includes('id')) {
+  if (hadLegacyIdx) {
     // legacy 'id' was the status-dot column -> becomes statusIcon
     ids = ids.map((c) => (c === 'id' ? 'statusIcon' : c))
     if (!ids.includes('id')) ids.push('id')

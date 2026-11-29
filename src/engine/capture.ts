@@ -47,11 +47,6 @@ const MAX_WS_MESSAGES = 10000
 const MAX_GRPC_MESSAGES = 5000
 const MAX_STREAM_CAPTURE_BYTES = 32 * 1024 * 1024
 
-/** Per-body bytes considered by body filter search (bounds decode cost). */
-const SEARCH_BODY_CAP = 1024 * 1024
-/** Base64 chars fed to the decoder — the cap applies BEFORE decoding (the old
- * code fully decoded/inflated every body and only then sliced to SEARCH_BODY_CAP). */
-const SEARCH_B64_CHARS = ((SEARCH_BODY_CAP * 4) / 3) & ~3
 /** Transactions scanned between event-loop yields in filterSearch (keeps the
  * proxy sockets responsive while a big search runs in the engine process). */
 const SEARCH_YIELD_EVERY = 250
@@ -135,6 +130,11 @@ export class CaptureStore {
   private maxTransactions = MAX_TRANSACTIONS
   private storageErrors = new Set<string>()
   private spilledPreviews = new Set<string>()
+  private diskTransactions = new Set<string>()
+  private explicitTransactions = new Set<string>()
+  /** A paused in-flight body has a permanent gap; do not recapture a later
+   * buffered write-back containing bytes received during the pause. */
+  private suspendedTransactions = new Set<string>()
   recording = true
 
   constructor(private sink: CaptureSink, storage?: CaptureStorageOptions) { if (storage) this.configureStorage(storage) }
@@ -155,13 +155,17 @@ export class CaptureStore {
 
   disposeStorage(): void { this.diskBodies?.dispose(); this.diskBodies = null }
 
+  private usesDisk(id: string): boolean { return this.diskTransactions.has(id) && this.diskBodies !== null }
+  private canCapture(id: string): boolean { return !this.suspendedTransactions.has(id) && (this.recording || this.explicitTransactions.has(id)) }
+
   markBodyIncomplete(id: string, direction: 'request' | 'response', error: string): void {
     const t = this.transactions.get(id), message = direction === 'request' ? t?.request : t?.response
     if (!message) return
-    if (this.diskCaptureEnabled && this.diskBodies) {
+    if (this.usesDisk(id) && this.diskBodies) {
       this.diskBodies.markIncomplete(id, direction, error)
       this.recordStorageState(id, direction)
-    } else message.bodyStorage = { diskBacked: false, bytes: message.bodySize, capturedBytes: Buffer.from(message.body ?? '', 'base64').length, complete: false, previewTruncated: true, error }
+    } else message.bodyStorage = { diskBacked: false, bytes: message.bodySize, capturedBytes: this.rawBodies.get(id)?.[direction].size || Buffer.from(message.body ?? '', 'base64').length, complete: false, previewTruncated: true, error }
+    if (direction === 'response' && t?.response) t.response.incomplete = true
     this.queueRow(id)
   }
 
@@ -182,16 +186,18 @@ export class CaptureStore {
   }
 
   setResponseBody(id: string, body: Buffer): void {
+    if (!this.canCapture(id)) return
     const t = this.transactions.get(id)
     if (!t?.response) return
-    if (this.diskCaptureEnabled) this.diskBodies?.replace(id, 'response', body)
+    if (this.usesDisk(id)) this.diskBodies?.replace(id, 'response', body)
     this.spilledPreviews.delete(`${id}:response`)
-    const preview = this.diskCaptureEnabled ? body.subarray(0, this.previewBytes) : body.subarray(0, MAX_BODY_BYTES)
+    const preview = this.usesDisk(id) ? body.subarray(0, this.previewBytes) : body.subarray(0, MAX_BODY_BYTES)
     const previous = t.response.body?.length ?? 0
     t.response.body = preview.length ? preview.toString('base64') : undefined
     t.response.bodySize = body.length
     this.storedB64 += (t.response.body?.length ?? 0) - previous
     this.recordStorageState(id, 'response')
+    if (!this.usesDisk(id) && body.length > MAX_BODY_BYTES) this.markBodyIncomplete(id, 'response', 'Body exceeds the in-memory capture limit')
     this.queueRow(id)
     this.enforceCaptureBudget()
   }
@@ -214,7 +220,20 @@ export class CaptureStore {
   }
 
   setRecording(on: boolean): void {
+    if (!on && this.recording) {
+      for (const t of this.transactions.values()) {
+        if (t.state !== 'active' || this.explicitTransactions.has(t.id)) continue
+        for (const side of ['request', 'response'] as const) if (t[side]) this.markBodyIncomplete(t.id, side, 'Recording was paused before this transaction finished')
+        // Relays may still hold and mutate the original working transaction.
+        // Detach the stored snapshot before those async continuations resume.
+        this.transactions.set(t.id, structuredClone(t))
+        this.suspendedTransactions.add(t.id)
+      }
+      this.pendingRows.clear()
+      this.pendingBodyDirty.clear()
+    }
     this.recording = on
+    if (on) for (const id of this.suspendedTransactions) this.queueRow(id)
   }
 
   /** Monotonic change counter for search-cache invalidation. */
@@ -228,6 +247,8 @@ export class CaptureStore {
     remoteAddress?: string
     scheme: RequestSummary['scheme']
     contentType?: string
+    /** Explicit Compose/Repeat commands may record even when live capture is paused. */
+    explicit?: boolean
   }): Transaction {
     const id = 't' + (++this.seq) + '-' + Math.random().toString(36).slice(2, 8)
     const t: Transaction = {
@@ -240,10 +261,13 @@ export class CaptureStore {
       startedAt: Date.now(),
       contentType: init.contentType
     }
+    if (!this.recording && !init.explicit) return t
+    if (init.explicit) this.explicitTransactions.add(id)
+    if (this.diskCaptureEnabled) this.diskTransactions.add(id)
     this.transactions.set(id, t)
     this.order.push(id)
     this.evictIfNeeded(id)
-    if (this.recording) this.queueRow(id)
+    this.queueRow(id)
     return t
   }
 
@@ -267,12 +291,19 @@ export class CaptureStore {
   }
 
   update(id: string, patch: Partial<Transaction> & { response?: Partial<ResponseSummary> }): void {
+    const captureAllowed = this.canCapture(id)
+    if (!captureAllowed) {
+      // User annotations remain editable while live capture is stopped.
+      const annotations = ['comment', 'highlight', 'strike', 'pinned', 'saved']
+      patch = Object.fromEntries(Object.entries(patch).filter(([key]) => annotations.includes(key)))
+      if (Object.keys(patch).length === 0) return
+    }
     const t = this.transactions.get(id)
     if (!t) return
     // stored-body accounting: patches carry base64 bodies that rest on the
     // transaction (e.g. the buffered-response write-back)
     const before = (t.request.body?.length ?? 0) + (t.response?.body?.length ?? 0)
-    if (this.diskCaptureEnabled) {
+    if (this.usesDisk(id)) {
       if (patch.request?.body !== undefined && (!this.storageState(id, 'request') || patch.request.body !== t.request.body)) {
         const bytes = Buffer.from(patch.request.body, 'base64')
         this.diskBodies?.replace(id, 'request', bytes)
@@ -287,6 +318,17 @@ export class CaptureStore {
       }
     }
     Object.assign(t, patch)
+    if (!this.usesDisk(id)) {
+      for (const direction of ['request', 'response'] as const) {
+        const message = t[direction]
+        if (!patch[direction]?.body || !message) continue
+        const body = Buffer.from(message.body!, 'base64')
+        if (body.length > MAX_BODY_BYTES) {
+          message.body = body.subarray(0, MAX_BODY_BYTES).toString('base64')
+          this.markBodyIncomplete(id, direction, 'Body exceeds the in-memory capture limit')
+        }
+      }
+    }
     this.recordStorageState(id, 'request')
     this.recordStorageState(id, 'response')
     const after = (t.request.body?.length ?? 0) + (t.response?.body?.length ?? 0)
@@ -294,7 +336,7 @@ export class CaptureStore {
       this.storedB64 += after - before
       this.enforceCaptureBudget()
     }
-    if (this.recording) this.queueRow(id)
+    this.queueRow(id, !captureAllowed)
   }
 
   setState(id: string, state: TrafficState): void {
@@ -305,10 +347,11 @@ export class CaptureStore {
       t.completedAt = Date.now()
       t.duration = t.completedAt - t.startedAt
     }
-    if (this.recording) this.queueRow(id)
+    this.queueRow(id)
   }
 
   appendWsFrame(id: string, frame: WsFrameInfo): void {
+    if (!this.canCapture(id)) return
     const t = this.transactions.get(id)
     if (!t) return
     const used = this.streamBytes.get(id) ?? 0
@@ -327,6 +370,7 @@ export class CaptureStore {
   }
 
   appendGrpcMessage(id: string, msg: GrpcMessageInfo): void {
+    if (!this.canCapture(id)) return
     const t = this.transactions.get(id)
     if (!t) return
     const used = this.streamBytes.get(id) ?? 0
@@ -349,6 +393,7 @@ export class CaptureStore {
   }
 
   appendNote(id: string, note: string): void {
+    if (!this.canCapture(id)) return
     const t = this.transactions.get(id)
     if (!t) return
     t.notes = t.notes ?? []
@@ -364,20 +409,25 @@ export class CaptureStore {
    * base64) stayed under the radar past the global budget.
    */
   setRequestBody(id: string, b64: string | undefined, bodySize: number): void {
+    if (!this.canCapture(id)) return
     const t = this.transactions.get(id)
     if (!t) return
     const prev = t.request.body?.length ?? 0
-    if (this.diskCaptureEnabled) {
+    if (this.usesDisk(id)) {
       const bytes = Buffer.from(b64 ?? '', 'base64')
       this.diskBodies?.replace(id, 'request', bytes)
       this.spilledPreviews.delete(`${id}:request`)
       b64 = bytes.length ? bytes.subarray(0, this.previewBytes).toString('base64') : undefined
     }
+    const bytes = b64 ? Buffer.from(b64, 'base64') : Buffer.alloc(0)
+    const truncated = !this.usesDisk(id) && (bytes.length > MAX_BODY_BYTES || bytes.length < bodySize)
+    if (!this.usesDisk(id) && bytes.length > MAX_BODY_BYTES) b64 = bytes.subarray(0, MAX_BODY_BYTES).toString('base64')
     t.request.body = b64
     t.request.bodySize = bodySize
     this.storedB64 += (b64?.length ?? 0) - prev
     this.recordStorageState(id, 'request')
-    if (this.recording) this.queueRow(id)
+    if (truncated) this.markBodyIncomplete(id, 'request', 'Body exceeds the in-memory capture limit or was only partially captured')
+    this.queueRow(id)
     this.enforceCaptureBudget()
   }
 
@@ -401,10 +451,11 @@ export class CaptureStore {
    * deliberately ignored: the capacity cap counts actual accumulated bytes.
    */
   appendBody(id: string, direction: 'request' | 'response', chunk: Buffer, _totalLen: number): void {
+    if (!this.canCapture(id)) return
     const t = this.transactions.get(id)
     if (!t) return
     if (direction === 'response' && !t.response) return
-    if (this.diskCaptureEnabled) {
+    if (this.usesDisk(id)) {
       const state = this.diskBodies?.append(id, direction, chunk)
       this.recordStorageState(id, direction)
       const message = direction === 'request' ? t.request : t.response!
@@ -426,7 +477,10 @@ export class CaptureStore {
       this.bodyCarry.set(id, carry)
     }
     const entry = carry[direction]
-    if (entry.size >= MAX_BODY_BYTES) return
+    if (entry.size >= MAX_BODY_BYTES) {
+      if (chunk.length) this.markBodyIncomplete(id, direction, 'Body exceeds the in-memory capture limit')
+      return
+    }
     // Encode losslessly: per-chunk base64 strings are only concatenable when the
     // accumulated bytes are 3-byte aligned, so non-aligned chunk boundaries used
     // to corrupt the stored body. Flush complete 3-byte groups into the prefix
@@ -458,6 +512,7 @@ export class CaptureStore {
       t.response!.bodySize = entry.size
     }
     this.storedB64 += encoded.length - prevLen
+    if (chunk.length > room) this.markBodyIncomplete(id, direction, 'Body exceeds the in-memory capture limit')
     this.queueBodyGrowth(id)
     this.enforceCaptureBudget()
   }
@@ -478,9 +533,10 @@ export class CaptureStore {
   }
 
   appendRawBody(id: string, direction: 'request' | 'response', chunk: Buffer): void {
+    if (!this.canCapture(id)) return
     const t = this.transactions.get(id)
     if (!t) return
-    if (this.diskCaptureEnabled) {
+    if (this.usesDisk(id)) {
       this.diskBodies?.append(id, direction, chunk)
       this.recordStorageState(id, direction)
       if (this.spilledPreviews.has(`${id}:${direction}`)) {
@@ -495,8 +551,9 @@ export class CaptureStore {
       this.rawBodies.set(id, acc)
     }
     const side = acc[direction]
-    const limit = this.diskCaptureEnabled ? this.previewBytes : MAX_BODY_BYTES
+    const limit = this.usesDisk(id) ? this.previewBytes : MAX_BODY_BYTES
     if (side.size >= limit) {
+      if (!this.usesDisk(id) && chunk.length) this.markBodyIncomplete(id, direction, 'Body exceeds the in-memory capture limit')
       const size = this.storageState(id, direction)?.bytes
       if (size !== undefined) { if (direction === 'request') t.request.bodySize = size; else if (t.response) t.response.bodySize = size }
       this.queueBodyGrowth(id); return
@@ -509,6 +566,7 @@ export class CaptureStore {
     const capturedSize = this.storageState(id, direction)?.bytes ?? side.size
     if (direction === 'request') t.request.bodySize = capturedSize
     else if (t.response) t.response.bodySize = capturedSize
+    if (!this.usesDisk(id) && chunk.length > remaining) this.markBodyIncomplete(id, direction, 'Body exceeds the in-memory capture limit')
     this.queueBodyGrowth(id)
     this.enforceCaptureBudget()
   }
@@ -525,7 +583,7 @@ export class CaptureStore {
     } else if (t.response) {
       t.response.body = b64
       t.response.bodySize = this.storageState(id, direction)?.bytes ?? acc.response.size
-      t.response.incomplete = false
+      t.response.incomplete = t.response.bodyStorage?.complete === false
     }
     // the raw chunks are freed but the base64 string now rests on the
     // transaction — move the cost between budget ledgers (raw -> stored)
@@ -591,6 +649,9 @@ export class CaptureStore {
       }
     }
     this.transactions = kept
+    this.diskTransactions = new Set([...this.diskTransactions].filter(id => kept.has(id)))
+    this.explicitTransactions = new Set([...this.explicitTransactions].filter(id => kept.has(id)))
+    this.suspendedTransactions = new Set([...this.suspendedTransactions].filter(id => kept.has(id)))
     this.order = [...kept.keys()]
     this.diskBodies?.clearExcept(new Set(this.order))
     this.storageErrors.clear()
@@ -640,6 +701,9 @@ export class CaptureStore {
         this.storedB64 -= (t.request.body?.length ?? 0) + (t.response?.body?.length ?? 0)
       }
       this.transactions.delete(id)
+      this.diskTransactions.delete(id)
+      this.explicitTransactions.delete(id)
+      this.suspendedTransactions.delete(id)
       this.detailVersions.delete(id)
       // evicted/deleted rows must not ride the next flush batch: pending
       // snapshots used to resurrect just-removed rows in the renderer
@@ -741,7 +805,8 @@ export class CaptureStore {
     this.removeTransactions(removed)
   }
 
-  private queueRow(id: string): void {
+  private queueRow(id: string, force = false): void {
+    if (!force && !this.recording && !this.explicitTransactions.has(id)) return
     if (this.transactions.get(id)?.hidden) return
     const t = this.transactions.get(id)
     if (!t) return
@@ -759,6 +824,7 @@ export class CaptureStore {
    * still carries the newest bodySize (test_big_body's waitForRow contract).
    */
   private queueBodyGrowth(id: string): void {
+    if (!this.canCapture(id)) return
     if (this.transactions.get(id)?.hidden) return
     const t = this.transactions.get(id)
     if (!t) return
@@ -825,14 +891,12 @@ export class CaptureStore {
         yieldedAt = performance.now()
       }
       if (c.field === 'requestbody' || c.field === 'responsebody') {
-        const message = c.field === 'requestbody' ? t.request : t.response
-        if (matchSearchStr(await this.bodySearchText(message?.body, headerEntryValue(message?.headers, 'content-encoding')), c.op, c.value)) ids.push(id)
+        if (await this.matchBodySearch(t, [c.field === 'requestbody' ? 'request' : 'response'], c.op, c.value)) ids.push(id)
       } else if (c.field === 'requestheaders' || c.field === 'responseheaders') {
         const headers = c.field === 'requestheaders' ? t.request.headers : t.response?.headers ?? []
         if (matchSearchStr(headers.map((h) => h.name + ': ' + h.value).join('\n'), c.op, c.value)) ids.push(id)
       } else if (c.field === 'body') {
-        const text = `${await this.bodySearchText(t.request.body, headerEntryValue(t.request.headers, 'content-encoding'))}\n${await this.bodySearchText(t.response?.body, headerEntryValue(t.response?.headers, 'content-encoding'))}`
-        if (matchSearchStr(text, c.op, c.value)) ids.push(id)
+        if (await this.matchBodySearch(t, ['request', 'response'], c.op, c.value)) ids.push(id)
       } else if (c.field.startsWith('header.')) {
         const name = c.field.slice(7)
         const found = headerEntryValue(t.request.headers, name) ?? headerEntryValue(t.response?.headers, name)
@@ -845,27 +909,61 @@ export class CaptureStore {
     return ids
   }
 
+  private async *bodySearchChunks(t: Transaction, sides: ('request' | 'response')[]): AsyncGenerator<string> {
+    for (const [index, side] of sides.entries()) {
+      if (index) yield '\n'
+      const message = (this.getDetail(t.id) ?? t)[side]
+      if (message?.bodyStorage?.complete === false) throw new Error(`Cannot search the full ${side} body: ${message.bodyStorage.error ?? 'capture is incomplete'}`)
+      if (this.storageState(t.id, side)) {
+        // Response capture is already decoded. Uploaded compressed requests
+        // use the bounded decoder; ordinary large bodies are searched as streams.
+        const encoding = side === 'request' ? headerEntryValue(message?.headers, 'content-encoding') : undefined
+        if (encoding) {
+          const bytes = await this.diskBodies!.read(t.id, side)
+          if (bytes) yield (await decodeBodyAsync(encoding, bytes)).toString('utf8').toLowerCase()
+        } else {
+          const decoder = new TextDecoder()
+          for await (const bytes of this.diskBodies!.readChunks(t.id, side)) yield decoder.decode(bytes, { stream: true }).toLowerCase()
+          yield decoder.decode().toLowerCase()
+        }
+      } else yield await this.bodySearchText(message?.body, headerEntryValue(message?.headers, 'content-encoding'))
+    }
+  }
+
+  private async matchBodySearch(t: Transaction, sides: ('request' | 'response')[], op: string, needle: string): Promise<boolean> {
+    const n = needle.toLowerCase()
+    if (op === 'contains' || op === '!contains') {
+      if (!n) return op === 'contains'
+      let tail = ''
+      for await (const text of this.bodySearchChunks(t, sides)) {
+        const joined = tail + text
+        if (joined.includes(n)) return op === 'contains'
+        tail = joined.slice(-Math.max(0, n.length - 1))
+        if (n.length === 1) tail = ''
+      }
+      return op === '!contains'
+    }
+    if (op === '=' || op === '!=') {
+      let offset = 0
+      for await (const text of this.bodySearchChunks(t, sides)) {
+        if (text !== n.slice(offset, offset + text.length)) return op === '!='
+        offset += text.length
+      }
+      return op === '=' ? offset === n.length : offset !== n.length
+    }
+    let text = ''
+    for await (const chunk of this.bodySearchChunks(t, sides)) {
+      if (text.length + chunk.length > 32 * 1024 * 1024) throw new Error('Regex body search exceeds 32 MiB; use a contains filter for streaming full-body searches')
+      text += chunk
+    }
+    return matchSearchStr(text, op, n)
+  }
+
   private async bodySearchText(b64: string | undefined, contentEncoding?: string): Promise<string> {
     if (!b64) return ''
-    try {
-      // Cap the search INPUT before decoding: the old path fully decoded and
-      // inflated every body (a 64 MiB deflate blob paid the full inflate) and
-      // only then sliced to SEARCH_BODY_CAP. base64 -> at most ~1.33 MiB raw.
-      const cappedB64 = b64.length > SEARCH_B64_CHARS ? b64.slice(0, SEARCH_B64_CHARS) : b64
-      const raw = Buffer.from(cappedB64, 'base64')
-      let data: Uint8Array = raw
-      if (contentEncoding) {
-        try {
-          data = await decodeBodyAsync(contentEncoding, raw, SEARCH_BODY_CAP, true)
-        } catch {
-          /* keep raw bytes */
-        }
-      }
-      if (data.length > SEARCH_BODY_CAP) data = data.subarray(0, SEARCH_BODY_CAP)
-      return Buffer.from(data.buffer, data.byteOffset, data.byteLength).toString('utf8').toLowerCase()
-    } catch {
-      return ''
-    }
+    const raw = Buffer.from(b64, 'base64')
+    const data = contentEncoding ? await decodeBodyAsync(contentEncoding, raw) : raw
+    return data.toString('utf8').toLowerCase()
   }
 
   private flush(): void {

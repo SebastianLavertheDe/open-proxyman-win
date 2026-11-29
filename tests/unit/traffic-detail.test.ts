@@ -51,6 +51,18 @@ describe('getDetailForSave (local cache first, engine fallback)', () => {
 })
 
 describe('getDetailsForIds (complete vs budgeted fetch)', () => {
+  it('autosave preserves explicitly incomplete previews while full export still rejects them', async () => {
+    trafficStore.reset()
+    engineGetDetail.mockReset()
+    const partial = makeTx('paused', 8)
+    partial.request.bodyStorage = { diskBacked: false, bytes: 20, capturedBytes: 8, complete: false, previewTruncated: true, error: 'Recording was paused' }
+    engineGetDetail.mockImplementation((_id: string, full: boolean) => full ? Promise.reject(new Error('Recording was paused')) : Promise.resolve(partial))
+    const saved = await getDetailsForIds(['paused'], { maxBytes: 1024 * 1024, allowIncomplete: true })
+    expect(saved.details).toEqual([partial])
+    expect(saved.truncated).toBe(true)
+    expect(saved.details[0].request.bodyStorage?.complete).toBe(false)
+    await expect(getDetailsForIds(['paused'])).rejects.toThrow('Recording was paused')
+  })
   it('without maxBytes fetches EVERYTHING — no silent truncation (manual save)', async () => {
     trafficStore.reset()
     engineGetDetail.mockReset()

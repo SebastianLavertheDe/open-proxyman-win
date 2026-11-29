@@ -183,8 +183,8 @@ export function handleMessage(data: unknown): void {
         .then((results) => {
           post({ type: 'filterSearchResult', requestId: msg.requestId, results })
         })
-        .catch(() => {
-          post({ type: 'filterSearchResult', requestId: msg.requestId, results: [] })
+        .catch((error) => {
+          post({ type: 'filterSearchResult', requestId: msg.requestId, results: [], error: String(error) })
         })
       break
     }

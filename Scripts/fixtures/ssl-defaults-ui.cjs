@@ -95,7 +95,7 @@ fs.mkdirSync(path.join(profile, 'storage'), { recursive: true })
   await js(`window.proxy.engineSetRules(${JSON.stringify({ ...state.rules, mapLocal: [{ id: 'fixture', enabled: true, url: 'https://*.fixture.invalid/*', filePath: localFile }] })})`)
   for (const host of ['first.fixture.invalid', 'second.fixture.invalid']) {
     const response = await httpsThroughProxy(port, host, ca)
-    assert(response.includes('200 OK') && response.includes('default HTTPS body captured'), response)
+    assert(/^HTTP\/1\.1 200\b/.test(response) && response.includes('default HTTPS body captured'), response)
     results.httpsHosts.push(host)
   }
   await until('document.querySelectorAll(".tt-row").length >= 4', 'CONNECT and decrypted traffic')

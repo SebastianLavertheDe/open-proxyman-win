@@ -25,7 +25,7 @@ function makeStore(): { store: CaptureStore; removedIds: string[] } {
 let txSeq = 0
 
 describe('bounded search and detail revisions', () => {
-  it('yields while decoding compressed request bodies and searches only the prefix', async () => {
+  it('yields while decoding compressed request bodies and searches their full contents', async () => {
     const { store } = makeStore()
     const id = createTx(store)
     const raw = Buffer.alloc(8 * 1024 * 1024, 65)
@@ -39,7 +39,7 @@ describe('bounded search and detail revisions', () => {
     const hits = await store.filterSearch([{ field: 'body', op: 'contains', value: 'prefix-needle' }, { field: 'body', op: 'contains', value: 'tail-needle' }])
     expect(yielded).toBe(true)
     expect(hits[0].ids).toEqual([id])
-    expect(hits[1].ids).toEqual([])
+    expect(hits[1].ids).toEqual([id])
   })
   it('changes detail revisions only on mutation, not on reads', () => {
     const { store } = makeStore()

@@ -111,6 +111,8 @@ const api = {
     ipcRenderer.invoke('file:openData', opts),
   clipboardReadText: (): Promise<string> => ipcRenderer.invoke('clipboard:readText'),
   sessionAutosave: (payload: unknown): Promise<{ ok: boolean }> => ipcRenderer.invoke('session:autosave', payload),
+  sessionAutosaveReady: (ready: boolean): void => ipcRenderer.send('session:autosaveReady', ready),
+  sessionPreparedQuit: (id: number, error?: string): void => ipcRenderer.send('session:preparedQuit', id, error),
   scriptingNpmInstall: (packages: string): Promise<{ ok: boolean; message: string }> => ipcRenderer.invoke('scripting:npmInstall', packages),
   respondAccessControl: (id: number, allow: boolean): Promise<void> => ipcRenderer.invoke('accessControl:respond', id, allow),
   certCustomState: (): ReturnType<ProxyApi['certCustomState']> => ipcRenderer.invoke('cert:customState'),
@@ -132,6 +134,9 @@ const api = {
   on: (channel: string, listener: (...args: unknown[]) => void): (() => void) => {
     const wrapped = (_event: unknown, ...args: unknown[]): void => listener(...args)
     const allowed = [
+      'state:rules',
+      'state:settings',
+      'session:prepareQuit',
       'compose:ws',
       'engine:cleanup',
       'engine:status',

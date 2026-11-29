@@ -185,7 +185,7 @@ function applyTheme(theme: AppSettings['theme']): void {
 
 /** base64 -> UTF-8 string (best effort). */
 export default function App(): React.JSX.Element {
-  const state = useTrafficSelector((s) => ({ selectedId: s.selectedId, selectedIds: s.selectedIds, engine: s.engine, breakpoint: s.breakpoint, filterVersion: s.filterVersion }), shallowEqual)
+  const state = useTrafficSelector((s) => ({ selectedId: s.selectedId, selectedIds: s.selectedIds, engine: s.engine, breakpoint: s.breakpoint, filterVersion: s.filterVersion, filterSearchError: s.filterSearchError }), shallowEqual)
   useSelectedDetail()
   const [rules, setRules] = useState<Rules>(EMPTY_RULES)
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS)
@@ -332,6 +332,16 @@ export default function App(): React.JSX.Element {
   // wire engine events
   useEffect(() => {
     const offs = [
+      api.on('state:rules', value => { rulesRef.current = value as Rules; setRules(rulesRef.current) }),
+      api.on('state:settings', value => {
+        const next = value as AppSettings
+        settingsRef.current = next
+        setSettings(next)
+        applyTheme(next.theme)
+        setLanguage(languageFromSettings(next))
+        trafficStore.setFilter({ showConnectTunnels: next.showConnectTunnels })
+        trafficStore.setAutoSelect(next.autoSelectLatest)
+      }),
       api.on('engine:cleanup', value => { const count = (value as { count: number }).count; if (count) toast.show({ title: translate("Memory cleanup"), description: translate('{count} completed requests were removed to keep the interface running.', {count}) }) }),
       api.on('engine:status', (status) => trafficStore.setEngine(status as never)),
       api.on('engine:rows', (rows) => trafficStore.applyRows(rows as never)),
@@ -1227,6 +1237,7 @@ export default function App(): React.JSX.Element {
       />
       {filterRowOpen && (
         <FilterRow
+          searchError={state.filterSearchError}
           filter={trafficStore.filter.text}
           onFilterChange={(text) => {
             trafficStore.setFilter({ text })

@@ -6,6 +6,9 @@ import { createCliHandlers, type CliHandlerDeps } from '../../src/main/cli-handl
 import { createDefaultRules } from '../../src/shared/defaultRules'
 import { parseHarTransactions } from '../../src/shared/har'
 import type { Transaction } from '../../src/shared/protocol'
+import { CertificateAuthority } from '../../src/engine/certs'
+import forge from 'node-forge'
+import { createPrivateKey, X509Certificate } from 'node:crypto'
 const dirs:string[]=[]
 afterEach(()=>{for(const dir of dirs.splice(0)){if(!path.resolve(dir).startsWith(path.resolve(os.tmpdir())+path.sep))throw Error('Unexpected cleanup path');fs.rmSync(dir,{recursive:true,force:true})}})
 function fixture(){
@@ -17,6 +20,22 @@ function fixture(){
   return {dir,tx,handler,engine,getRules:()=>rules}
 }
 describe('CLI file exports and rule imports',()=>{
+  it.each(['', 'fixture-pass'])('imports a valid P12 identity with password %j and preserves its target port', async password => {
+    const {handler,dir,getRules}=fixture()
+    const authority = new CertificateAuthority()
+    const material = authority.initialize(dir)
+    const f = forge as any
+    const bytes = f.asn1.toDer(f.pkcs12.toPkcs12Asn1(f.pki.privateKeyFromPem(material.caKeyPem), f.pki.certificateFromPem(material.caCertPem), password)).getBytes()
+    const file = path.join(dir, 'identity.p12')
+    fs.writeFileSync(file, Buffer.from(bytes, 'binary'))
+    await handler('custom_cert', {action:'add', host:'fixture.test', port:8443, certificate_path:file, password})
+    const identity = getRules().clientTLSIdentities[0]
+    expect(identity.host).toBe('fixture.test')
+    expect(identity.port).toBe(8443)
+    expect(new X509Certificate(fs.readFileSync(identity.certPath)).checkPrivateKey(createPrivateKey(fs.readFileSync(identity.keyPath)))).toBe(true)
+    await expect(handler('custom_cert', {action:'add', host:'other.test', certificate_path:file, password:'wrong'})).rejects.toThrow()
+    expect(getRules().clientTLSIdentities).toHaveLength(1)
+  })
   it('exports complete HAR with HTTP/2, query and byte-exact binary response',async()=>{
     const {handler,dir,tx}=fixture(),file=path.join(dir,'traffic.har')
     await handler('export_log',{format:'har',output:file})

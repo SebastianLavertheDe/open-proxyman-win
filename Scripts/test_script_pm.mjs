@@ -169,6 +169,7 @@ async function main() {
       externalProxy: { enabled: false, host: '', port: 0, protocol: 'http' },
       clientTLSIdentities: [],
       breakpoints: [],
+      scriptExecutionMode: 'all',
       scripts: [
         { id: 'pm-http', name: 'pm-http', enabled: true, code: httpScript },
         { id: 'pm-ws', name: 'pm-ws', enabled: true, code: wsScript, url: '*/wsfacade*' },

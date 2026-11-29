@@ -62,8 +62,9 @@ export function createSessionCommands(sessionBusy: RefObject<boolean>) {
       return
     }
     const ids = rows.map((r) => r.id)
-    // exports must be complete (no silent budget truncation)
-    const { details } = await getDetailsForIds(ids)
+    // CSV uses only the visible row metadata, including rows whose full body
+    // is no longer available. Other formats require complete body details.
+    const details = format === 'csv' ? [] : (await getDetailsForIds(ids)).details
     if (format === 'har') {
       const path = await api.showSaveDialog({ title: 'Export HAR', defaultPath: `${host ?? processName ?? 'traffic'}.har`, filters: [{ name: 'HAR', extensions: ['har'] }] })
       if (path) await api.saveSession(path, toHar(details))
@@ -71,7 +72,7 @@ export function createSessionCommands(sessionBusy: RefObject<boolean>) {
       const header = 'id,time,method,host,path,status,duration'
       const lines = rows.map((r) => [r.id, new Date(r.startedAt).toISOString(), r.request.method, r.request.host, r.request.path, r.responseStatus ?? '', r.duration ?? ''].map((v) => `"${String(v).replace(/"/g, '""')}"`).join(','))
       const path = await api.showSaveDialog({ title: 'Export CSV', defaultPath: `${host ?? processName ?? 'traffic'}.csv`, filters: [{ name: 'CSV', extensions: ['csv'] }] })
-      if (path) await api.saveSession(path, [header, ...lines].join('\n'))
+      if (path) await api.writeFile(path, [header, ...lines].join('\n'))
     } else {
       const path = await api.showSaveDialog({ title: 'Export Proxyman Log', defaultPath: `${host ?? processName ?? 'traffic'}.proxymanlogv2`, filters: [{ name: 'Proxyman Log V2', extensions: ['proxymanlogv2'] }] })
       if (path) await api.saveSession(path, { version: 2, createdAt: Date.now(), transactions: details })

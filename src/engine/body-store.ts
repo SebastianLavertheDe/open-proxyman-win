@@ -102,6 +102,13 @@ export class DiskBodyStore {
     return fs.promises.readFile(item.file)
   }
 
+  /** Full-body searches stream from disk instead of loading every body into memory. */
+  async *readChunks(id: string, direction: Direction): AsyncGenerator<Buffer> {
+    const item = this.entries.get(this.key(id, direction))
+    if (!item?.bytes) return
+    for await (const chunk of fs.createReadStream(item.file, { highWaterMark: 64 * 1024 })) yield chunk as Buffer
+  }
+
   readPrefix(id: string, direction: Direction, maxBytes: number): Buffer | undefined {
     const item = this.entries.get(this.key(id, direction))
     if (!item) return undefined
