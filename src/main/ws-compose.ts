@@ -23,7 +23,8 @@ export class ComposeWebSocket {
     if (headers.some(h => /[\r\n]/.test(h.name + h.value) || !/^[!#$%&'*+.^_`|~\w-]+$/.test(h.name))) throw new Error('Invalid WebSocket header')
     if (pac) configurePacResolver(pac)
     const ep = externalProxyFor({ externalProxy: proxy } as Parameters<typeof externalProxyFor>[0], host, port)
-    const raw = ep ? await connectViaExternalProxy(ep, host, port) : await new Promise<net.Socket>((resolve, reject) => {
+    const proxyUrl = `${target.protocol === 'wss:' ? 'https:' : 'http:'}//${target.host}${target.pathname}${target.search}`
+    const raw = ep ? await connectViaExternalProxy(ep, host, port, proxyUrl) : await new Promise<net.Socket>((resolve, reject) => {
       const socket = net.connect({ host, port }); socket.once('error', reject); socket.setTimeout(15000, () => socket.destroy(new Error('Connection timeout'))); socket.once('connect', () => { socket.setTimeout(0); resolve(socket) })
     })
     if (this.closed) { raw.destroy(); return }
@@ -50,6 +51,7 @@ export class ComposeWebSocket {
       }
       const close = (): void => fail(new Error('Connection closed during WebSocket upgrade'))
       socket.on('data', data); socket.once('error', fail); socket.once('close', close); socket.write(head.join('\r\n') + '\r\n\r\n')
+      socket.resume()
     })
   }
   send(data: string, opcode = 1): void {

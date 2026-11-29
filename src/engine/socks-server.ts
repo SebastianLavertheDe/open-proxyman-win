@@ -101,19 +101,23 @@ export class SocksServer {
         let headerLen = 0
         if (atyp === 1) {
           if (buffer.length < 10) return
-          if (buffer.length < 10) return
           host = [...buffer.slice(4, 8)].join('.')
           port = buffer.readUInt16BE(8)
           headerLen = 10
         } else if (atyp === 3) {
+          if (buffer.length < 5) return
           const dlen = buffer[4]
+          if (dlen === 0) {
+            socket.end(failReply(0x08))
+            return
+          }
           if (buffer.length < 5 + dlen + 2) return
           host = buffer.slice(5, 5 + dlen).toString('latin1')
           port = buffer.readUInt16BE(5 + dlen)
           headerLen = 5 + dlen + 2
         } else if (atyp === 4) {
           if (buffer.length < 22) return
-          host = [...buffer.slice(4, 20)].map((b) => b.toString(16)).join(':')
+          host = Array.from({ length: 8 }, (_, i) => buffer.readUInt16BE(4 + i * 2).toString(16)).join(':')
           port = buffer.readUInt16BE(20)
           headerLen = 22
         } else {

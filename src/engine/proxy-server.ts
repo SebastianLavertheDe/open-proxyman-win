@@ -28,7 +28,7 @@ import { WsInterceptor, parsePerMessageDeflate, type WsMessageHook } from './web
 import { ClientAttribution, localClientPort, type AttributionResult } from './attribution'
 import { ReverseProxyManager } from './reverse-proxy'
 import { TLSKeyLog } from './tls-keylog'
-import { connectViaExternalProxy } from './upstream'
+import { connectViaExternalProxy, externalProxyFor } from './upstream'
 import { SocksServer } from './socks-server'
 import { closeUpstreamConnections } from './connection-pool'
 
@@ -661,9 +661,14 @@ export class ProxyServer extends EventEmitter {
       // pass-through tunnel: honor the chained external proxy when enabled,
       // otherwise resolve via the DNS override resolver and connect directly
       reply200()
+      clientSocket.pause()
       const openUpstream = async (): Promise<net.Socket> => {
-        const ep = this.rules.getRules()?.externalProxy
-        if (ep?.enabled) return connectViaExternalProxy(ep, host, port)
+        const ep = externalProxyFor({ rules: this.rules, resolver: this.resolver, externalProxy: this.rules.getRules()?.externalProxy }, host, port)
+        if (ep) {
+          const upstream = await connectViaExternalProxy(ep, host, port)
+          this.trackSocket(upstream)
+          return upstream
+        }
         const resolved = await this.resolver.resolve(host)
         if (resolved.address !== host) {
           this.capture.appendNote(transaction.id, `DNS override ${host} -> ${resolved.address}`)
@@ -681,10 +686,16 @@ export class ProxyServer extends EventEmitter {
         return upstream
       }
       void openUpstream().then((upstream) => {
-        upstream.on('connect', () => {
-          if (head.length) upstream.write(head)
+        if (clientSocket.destroyed) { upstream.destroy(); return }
+        // Queue the consumed prefix before piping any later client bytes.
+        // Socket.write also queues safely while a direct TCP connect is pending.
+        if (head.length) upstream.write(head)
+        const connected = (): void => {
           this.capture.setState(transaction.id, 'complete')
-        })
+        }
+        // External proxy handshakes return an already-connected socket.
+        if (upstream.connecting) upstream.once('connect', connected)
+        else connected()
         // Bidirectional pipe with backpressure: a false return from write()
         // pauses the reading side (pipeline handles pause/resume), and any
         // error or completion tears both ends down cleanly.
@@ -750,9 +761,6 @@ export class ProxyServer extends EventEmitter {
       sniffedLen += d.length
       if (sniffedLen >= 9) tryProceed()
     }
-    clientSocket.on('data', collect)
-    if (sniffedLen > 0) tryProceed()
-
     const self = this
     /** pending "issuance -> replay -> TLS handshake" watchdog (see proceed) */
     let mitmWatchdog: NodeJS.Timeout | null = null
@@ -764,9 +772,14 @@ export class ProxyServer extends EventEmitter {
       tlsSocketRef = null
     }
     function rawPassthrough(initial: Buffer): void {
+      clientSocket.pause()
       void (async (): Promise<net.Socket> => {
-        const ep = self.rules.getRules()?.externalProxy
-        if (ep?.enabled) return connectViaExternalProxy(ep, host, port)
+        const ep = externalProxyFor({ rules: self.rules, resolver: self.resolver, externalProxy: self.rules.getRules()?.externalProxy }, host, port)
+        if (ep) {
+          const upstream = await connectViaExternalProxy(ep, host, port)
+          self.trackSocket(upstream)
+          return upstream
+        }
         const resolved = await self.resolver.resolve(host)
         const upstream = net.connect({ host: resolved.address, port })
         self.trackSocket(upstream)
@@ -775,10 +788,8 @@ export class ProxyServer extends EventEmitter {
         return upstream
       })()
         .then((upstream) => {
-          upstream.on('connect', () => {
-            upstream.write(initial)
-            clientSocket.resume()
-          })
+          if (clientSocket.destroyed) { upstream.destroy(); return }
+          upstream.write(initial)
           // Same bidirectional backpressure pipe as the plain CONNECT tunnel.
           pipeline(clientSocket, upstream, clientSocket, () => {
             clientSocket.destroy()
@@ -917,6 +928,10 @@ export class ProxyServer extends EventEmitter {
         httpServer.emit('connection', tlsSocket)
       })
     }
+    // A CONNECT/SOCKS request can already contain a complete ClientHello.
+    // Initialize every closure dependency before processing those bytes.
+    clientSocket.on('data', collect)
+    if (sniffedLen > 0) tryProceed()
   }
   private handlePlainUpgrade(req: IncomingMessage, clientSocket: Socket, head: Buffer): void {
     // ws:// proxy: absolute-URI form
@@ -1005,21 +1020,7 @@ export class ProxyServer extends EventEmitter {
       }
     }
 
-    // Resolve via the DNS override resolver so overrides apply to wss upstreams
     let connectHost = host
-    void (async (): Promise<void> => {
-      try {
-        const resolved = await this.resolver.resolve(host)
-        if (resolved.address !== host) {
-          connectHost = resolved.address
-          this.capture.appendNote(transaction.id, `DNS override ${host} -> ${resolved.address}`)
-        }
-      } catch {
-        /* fall back to the hostname */
-      }
-      openUpstream()
-    })()
-
     const self = this
     function sendUpgrade(upstreamSocket: Socket): void {
       let raw = `${req.method ?? 'GET'} ${pathUrl} HTTP/1.1\r\n`
@@ -1039,6 +1040,7 @@ export class ProxyServer extends EventEmitter {
         upstreamSocket.destroy()
         clientSocket.destroy()
       }, 15_000)
+      upstreamSocket.once('close', () => clearTimeout(upgradeTimer))
       let buf = ''
       const onHandshake = (d: Buffer) => {
         buf += d.toString('latin1')
@@ -1077,15 +1079,18 @@ export class ProxyServer extends EventEmitter {
         }
       }
       upstreamSocket.on('data', onHandshake)
+      // External proxy handshakes leave the returned tunnel paused so no
+      // origin bytes can be lost before this handshake consumer is attached.
+      upstreamSocket.resume()
     }
 
-    function openUpstream(): void {
+    function openUpstream(tunnel?: Socket): void {
       const upstreamSocket: Socket =
         scheme === 'wss'
-          ? tls.connect({ ...connectOpts, host: connectHost, port, servername: net.isIP(host) ? undefined : host }, () => {
+          ? tls.connect({ ...connectOpts, ...(tunnel ? { socket: tunnel } : { host: connectHost, port }), servername: net.isIP(host) ? undefined : host }, () => {
               try { assertServerCertificate(upstreamSocket as tls.TLSSocket,host,port); sendUpgrade(upstreamSocket) } catch (error) { upstreamSocket.destroy(error as Error) }
             })
-          : net.connect({ host: connectHost, port }, () => {
+          : tunnel ?? net.connect({ host: connectHost, port }, () => {
               sendUpgrade(upstreamSocket)
             })
       self.trackSocket(upstreamSocket)
@@ -1102,11 +1107,43 @@ export class ProxyServer extends EventEmitter {
         clientSocket.destroy()
       })
       clientSocket.on('error', () => upstreamSocket.destroy())
+      clientSocket.once('close', () => upstreamSocket.destroy())
       if (scheme === 'wss') {
         rejectDistrustedServer(upstreamSocket as tls.TLSSocket,host,port)
         upstreamSocket.on('keylog', (line: Buffer) => self.tlsKeyLog.writeLine(line.toString('latin1')))
       }
+      if (tunnel && scheme === 'ws') sendUpgrade(upstreamSocket)
     }
+
+    void (async (): Promise<void> => {
+      // Apply the same include/bypass/PAC routing as HTTP and CONNECT. A
+      // proxied name is resolved by the external proxy, not by local DNS.
+      const ep = externalProxyFor({ rules: this.rules, resolver: this.resolver, externalProxy: this.rules.getRules()?.externalProxy }, host, port)
+      if (ep) {
+        const url = `${scheme === 'wss' ? 'https' : 'http'}://${net.isIPv6(host) ? `[${host}]` : host}:${port}${pathUrl}`
+        const tunnel = await connectViaExternalProxy(ep, host, port, url)
+        this.trackSocket(tunnel)
+        if (clientSocket.destroyed) { tunnel.destroy(); return }
+        this.capture.appendNote(transaction.id, `WebSocket via external proxy ${ep.protocol} ${ep.host}:${ep.port}`)
+        try { openUpstream(tunnel) }
+        catch (error) { tunnel.destroy(); throw error }
+        return
+      }
+      try {
+        const resolved = await this.resolver.resolve(host)
+        if (resolved.address !== host) {
+          connectHost = resolved.address
+          this.capture.appendNote(transaction.id, `DNS override ${host} -> ${resolved.address}`)
+        }
+      } catch {
+        /* fall back to the hostname */
+      }
+      if (!clientSocket.destroyed) openUpstream()
+    })().catch((err: Error) => {
+      this.capture.update(transaction.id, { error: err.message })
+      this.capture.setState(transaction.id, 'failure')
+      clientSocket.destroy()
+    })
   }
 }
 

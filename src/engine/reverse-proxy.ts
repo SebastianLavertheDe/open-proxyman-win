@@ -27,6 +27,7 @@ export type ReverseProxyLogSink = (level: 'info' | 'warn' | 'error', message: st
 interface ReverseProxyEntry {
   rule: ReverseProxyRule
   server: http.Server | https.Server
+  sockets: Set<net.Socket>
 }
 
 /** Hop-by-hop headers never forwarded upstream. */
@@ -54,11 +55,13 @@ function requestPath(url: string | undefined): string {
   return idx >= 0 ? rest.slice(idx) : '/'
 }
 
-function closeServer(server: http.Server | https.Server): Promise<void> {
+function closeServer({ server, sockets }: ReverseProxyEntry): Promise<void> {
   return new Promise((resolve) => {
     server.once('close', () => resolve())
     server.close(() => resolve())
     server.closeAllConnections()
+    // closeAllConnections excludes upgraded WebSockets and TLS handshakes.
+    for (const socket of sockets) socket.destroy()
   })
 }
 
@@ -103,7 +106,7 @@ export class ReverseProxyManager {
       const next = wanted.get(key)
       if (!next) {
         this.listeners.delete(key)
-        await closeServer(entry.server)
+        await closeServer(entry)
         this.log('info', `reverse-proxy stopped listening on ${key}`)
       } else {
         entry.rule = next // target edits apply without rebinding
@@ -123,10 +126,11 @@ export class ReverseProxyManager {
   async stopAll(): Promise<void> {
     const entries = [...this.listeners.values()]
     this.listeners.clear()
-    await Promise.all(entries.map((entry) => closeServer(entry.server)))
+    await Promise.all(entries.map((entry) => closeServer(entry)))
   }
 
   private async open(rule: ReverseProxyRule, key: string): Promise<void> {
+    const sockets = new Set<net.Socket>()
     const requestHandler = (req: IncomingMessage, res: ServerResponse): void => {
       // resolve the rule per request so target edits via syncRules apply without rebinding
       const current = this.listeners.get(key)?.rule ?? rule
@@ -149,6 +153,10 @@ export class ReverseProxyManager {
             requestHandler
           )
         : http.createServer(requestHandler)
+    server.on('connection', (socket: net.Socket) => {
+      sockets.add(socket)
+      socket.once('close', () => sockets.delete(socket))
+    })
     if (this.authorize) {
       const provider = this.accessControlProvider
       const gate = this.authorize
@@ -175,7 +183,7 @@ export class ReverseProxyManager {
       const current = this.listeners.get(key)?.rule ?? rule
       this.handleUpgrade(current, req, clientSocket, head)
     })
-    this.listeners.set(key, { rule, server })
+    this.listeners.set(key, { rule, server, sockets })
     this.log(
       'info',
       `reverse-proxy listening on ${key}${rule.listenTls ? ' (tls)' : ''} -> ${rule.targetHost}:${rule.targetPort} (${(rule.tls || rule.targetPort === 443) ? 'https' : 'http'})`
@@ -312,8 +320,7 @@ export class ReverseProxyManager {
           upstreamRes.destroy()
           return
         }
-        const outResponseHeaders: Record<string, string | string[]> = {}
-        for (const h of respHeaders) outResponseHeaders[h.name] = h.value
+        const outResponseHeaders = respHeaders.flatMap((h) => [h.name, h.value])
         res.writeHead(upstreamRes.statusCode ?? 502, outResponseHeaders)
         let received = 0
         // backpressure: a client that stops reading must pause the upstream
@@ -400,6 +407,12 @@ export class ReverseProxyManager {
     let failed = false
     /** pre-101 watchdog (armed once the upstream socket exists) */
     let upgradeTimer: NodeJS.Timeout | null = null
+    let upstreamSocket: Duplex | undefined
+    clientSocket.once('close', () => {
+      if (upgradeTimer) clearTimeout(upgradeTimer)
+      upgradeTimer = null
+      upstreamSocket?.destroy()
+    })
     const markFailure = (message: string): void => {
       if (upgradeTimer) clearTimeout(upgradeTimer)
       upgradeTimer = null
@@ -414,6 +427,7 @@ export class ReverseProxyManager {
     void this.resolver
       .resolve(rule.targetHost)
       .then((resolved) => {
+        if (clientSocket.destroyed) return
         const family = net.isIPv4(resolved.address) ? 4 : 6
         const identity = this.findIdentity(rule.targetHost, rule.targetPort)
         let mtls: { cert: Buffer; key: Buffer; passphrase?: string } | null = null
@@ -446,6 +460,7 @@ export class ReverseProxyManager {
         } else {
           socket = net.connect({ host: resolved.address, port: rule.targetPort, family })
         }
+        upstreamSocket = socket
         socket.once('error', (err: Error) => markFailure(`upstream connect failed: ${err.message}`))
         // Bound the wait for the upstream's upgrade answer: a silent upstream
         // (or one that dies mid-upgrade) must not wedge the tunnel forever.

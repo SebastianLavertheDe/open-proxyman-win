@@ -95,8 +95,8 @@ export class SystemProxyManager {
   async restore(restorePrevious = true): Promise<boolean> {
     if (!this.overridden || !this.saved) return true
     await regAdd('ProxyEnable', 'REG_DWORD', restorePrevious && this.saved.proxyEnable.startsWith('0x1') ? '0x1' : '0x0')
-    if (this.saved.proxyServer) await regAdd('ProxyServer', 'REG_SZ', this.saved.proxyServer)
-    if (this.saved.proxyOverride) await regAdd('ProxyOverride', 'REG_SZ', this.saved.proxyOverride)
+    await regAdd('ProxyServer', 'REG_SZ', this.saved.proxyServer)
+    await regAdd('ProxyOverride', 'REG_SZ', this.saved.proxyOverride)
     if (restorePrevious && this.saved.autoConfigUrl) await regAdd('AutoConfigURL', 'REG_SZ', this.saved.autoConfigUrl)
     await notifySettingsChanged()
     this.overridden = false

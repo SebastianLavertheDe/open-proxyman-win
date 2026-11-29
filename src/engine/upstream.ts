@@ -225,12 +225,12 @@ const proxyAuthHeader = (ep: ExternalProxyConfig): string => {
  * proxy. protocol 'https' wraps the proxy connection in TLS first (TLS to the
  * proxy itself), then speaks HTTP CONNECT / SOCKS5 inside it.
  */
-export async function connectViaExternalProxy(ep: ExternalProxyConfig, host: string, port: number): Promise<net.Socket> {
+export async function connectViaExternalProxy(ep: ExternalProxyConfig, host: string, port: number, url = `https://${net.isIPv6(host) ? `[${host}]` : host}:${port}/`): Promise<net.Socket> {
   if (ep.pacUrl?.trim()) {
     let failure: unknown
-    for (const candidate of await pacCandidates(ep, `https://${host}:${port}/`)) {
+    for (const candidate of await pacCandidates(ep, url)) {
       try {
-        if (candidate) return await connectViaExternalProxy(candidate, host, port)
+        if (candidate) return await connectViaExternalProxy(candidate, host, port, url)
         return await new Promise<net.Socket>((resolve, reject) => { const socket = net.connect({ host, port }); socket.once('connect', () => { socket.setTimeout(0); resolve(socket) }); socket.once('error', reject); socket.setTimeout(30000, () => socket.destroy(new Error('connect timeout'))) })
       } catch (error) { failure = error }
     }
@@ -252,7 +252,7 @@ export async function connectViaExternalProxy(ep: ExternalProxyConfig, host: str
   const socket =
     ep.protocol === 'https'
       ? await new Promise<net.Socket>((resolve, reject) => {
-          const t = tls.connect({ socket: raw, servername: ep.host, rejectUnauthorized: false }, () => { try { assertServerCertificate(t,ep.host,ep.port); resolve(t) } catch(error) { t.destroy(error as Error) } })
+          const t = tls.connect({ socket: raw, servername: net.isIP(ep.host) ? undefined : ep.host, rejectUnauthorized: false }, () => { try { assertServerCertificate(t,ep.host,ep.port); resolve(t) } catch(error) { t.destroy(error as Error) } })
           rejectDistrustedServer(t,ep.host,ep.port)
           const fail = (err: Error): void => {
             t.destroy()
@@ -272,22 +272,47 @@ export async function connectViaExternalProxy(ep: ExternalProxyConfig, host: str
 
 function httpConnectHandshake(socket: net.Socket, ep: ExternalProxyConfig, host: string, port: number): Promise<net.Socket> {
   return new Promise((resolve, reject) => {
-    let buf = ''
+    let buf = Buffer.alloc(0)
+    const cleanup = (): void => {
+      socket.off('data', onData)
+      socket.off('error', fail)
+      socket.off('end', closed)
+      socket.off('close', closed)
+      socket.off('timeout', timeout)
+      socket.setTimeout(0)
+    }
     const fail = (err: Error): void => {
+      cleanup()
       socket.destroy()
       reject(err)
     }
-    socket.setTimeout(30_000, () => fail(new Error('external proxy connect timeout')))
-    socket.on('error', fail)
-    socket.write(`CONNECT ${host}:${port} HTTP/1.1\r\nHost: ${host}:${port}\r\n${proxyAuthHeader(ep)}\r\n`)
-    socket.on('data', (d: Buffer) => {
-      buf += d.toString('latin1')
-      if (!buf.includes('\r\n\r\n')) return
-      socket.removeAllListeners('data')
-      socket.setTimeout(0)
-      if (/^HTTP\/1\.[01] 200/.test(buf)) resolve(socket)
-      else fail(new Error(`external proxy CONNECT failed: ${buf.split('\r\n')[0]}`))
-    })
+    const closed = (): void => fail(new Error('external proxy closed during CONNECT handshake'))
+    const timeout = (): void => fail(new Error('external proxy connect timeout'))
+    const onData = (d: Buffer): void => {
+      buf = Buffer.concat([buf, d])
+      const end = buf.indexOf('\r\n\r\n')
+      if (end < 0) {
+        if (buf.length > 64 * 1024) fail(new Error('external proxy CONNECT response head too large'))
+        return
+      }
+      if (end > 64 * 1024) return fail(new Error('external proxy CONNECT response head too large'))
+      const statusLine = buf.subarray(0, end).toString('latin1').split('\r\n')[0]
+      if (!/^HTTP\/1\.[01] 200(?:\s|$)/.test(statusLine)) return fail(new Error(`external proxy CONNECT failed: ${statusLine}`))
+      // Leave the tunnel paused until its new consumer is attached. The proxy
+      // may coalesce origin bytes with the response or send another packet now.
+      socket.pause()
+      cleanup()
+      const rest = buf.subarray(end + 4)
+      if (rest.length) socket.unshift(rest)
+      resolve(socket)
+    }
+    socket.on('data', onData)
+    socket.once('error', fail)
+    socket.once('end', closed)
+    socket.once('close', closed)
+    socket.setTimeout(30_000, timeout)
+    const authority = `${net.isIPv6(host) ? `[${host}]` : host}:${port}`
+    socket.write(`CONNECT ${authority} HTTP/1.1\r\nHost: ${authority}\r\n${proxyAuthHeader(ep)}\r\n`)
   })
 }
 
@@ -295,25 +320,34 @@ function socks5Handshake(socket: net.Socket, ep: ExternalProxyConfig, host: stri
   return new Promise((resolve, reject) => {
     let stage: 'greet' | 'auth' | 'connect' = 'greet'
     let buf = Buffer.alloc(0)
+    const cleanup = (): void => {
+      socket.off('data', onData)
+      socket.off('error', fail)
+      socket.off('end', closed)
+      socket.off('close', closed)
+      socket.off('timeout', timeout)
+      socket.setTimeout(0)
+    }
     const fail = (err: Error): void => {
+      cleanup()
       socket.destroy()
       reject(err)
     }
-    socket.setTimeout(30_000, () => fail(new Error('SOCKS5 connect timeout')))
-    socket.on('error', fail)
+    const closed = (): void => fail(new Error('SOCKS5 proxy closed during handshake'))
+    const timeout = (): void => fail(new Error('SOCKS5 connect timeout'))
     const auth = ep.authentication !== false && !!ep.username
-    socket.write(Buffer.from(auth ? [5, 2, 0, 2] : [5, 1, 0]))
-    socket.on('data', (d: Buffer) => {
+    const onData = (d: Buffer): void => {
       buf = Buffer.concat([buf, d])
       if (stage === 'greet') {
         if (buf.length < 2) return
         if (buf[0] !== 5) return fail(new Error('SOCKS5: bad greeting version'))
         const method = buf[1]
         buf = buf.subarray(2)
-        if (method === 0x02) {
+        if (method === 0x02 && auth) {
           stage = 'auth'
           const user = Buffer.from(ep.username ?? '', 'utf8')
           const pass = Buffer.from(ep.password ?? '', 'utf8')
+          if (user.length > 255 || pass.length > 255) return fail(new Error('SOCKS5: credentials exceed 255 bytes'))
           socket.write(Buffer.concat([Buffer.from([1, user.length]), user, Buffer.from([pass.length]), pass]))
         } else if (method === 0x00) {
           stage = 'connect'
@@ -321,27 +355,44 @@ function socks5Handshake(socket: net.Socket, ep: ExternalProxyConfig, host: stri
         } else {
           return fail(new Error('SOCKS5: no acceptable auth method'))
         }
-        return
       }
       if (stage === 'auth') {
         if (buf.length < 2) return
-        if (buf[1] !== 0) return fail(new Error('SOCKS5: auth rejected'))
+        if (buf[0] !== 1 || buf[1] !== 0) return fail(new Error('SOCKS5: auth rejected'))
         buf = buf.subarray(2)
         stage = 'connect'
         sendConnect()
-        return
       }
       // connect reply: VER REP RSV ATYP ADDR PORT
-      if (buf.length < 6) return
+      if (buf.length < 4) return
+      if (buf[0] !== 5 || buf[2] !== 0) return fail(new Error('SOCKS5: invalid connect reply'))
       if (buf[1] !== 0) return fail(new Error(`SOCKS5: connect failed (code ${buf[1]})`))
-      socket.removeAllListeners('data')
-      socket.setTimeout(0)
+      let replyLength: number
+      if (buf[3] === 1) replyLength = 10
+      else if (buf[3] === 4) replyLength = 22
+      else if (buf[3] === 3) {
+        if (buf.length < 5) return
+        if (!buf[4]) return fail(new Error('SOCKS5: empty bound address'))
+        replyLength = 7 + buf[4]
+      } else return fail(new Error('SOCKS5: invalid address type'))
+      if (buf.length < replyLength) return
+      socket.pause()
+      cleanup()
+      const rest = buf.subarray(replyLength)
+      if (rest.length) socket.unshift(rest)
       resolve(socket)
-    })
+    }
+    socket.on('data', onData)
+    socket.once('error', fail)
+    socket.once('end', closed)
+    socket.once('close', closed)
+    socket.setTimeout(30_000, timeout)
+    socket.write(Buffer.from(auth ? [5, 2, 0, 2] : [5, 1, 0]))
 
     function sendConnect(): void {
       // ATYP=domain: let the SOCKS server resolve the name (fake-ip safe)
       const hostBuf = Buffer.from(host, 'utf8')
+      if (!hostBuf.length || hostBuf.length > 255) return fail(new Error('SOCKS5: invalid target host length'))
       const portBuf = Buffer.alloc(2)
       portBuf.writeUInt16BE(port, 0)
       socket.write(Buffer.concat([Buffer.from([5, 1, 0, 3, hostBuf.length]), hostBuf, portBuf]))
@@ -432,11 +483,15 @@ async function openUpstreamCandidate(
   const useH2c = req.scheme === 'http' && !proxied && rules?.h2cUpstream === true
 
   if (useH2 || useH2c) {
+    const attempt = { started: false }
     try {
-      return await openViaH2(deps, req, t, useH2c)
+      return await openViaH2(deps, req, t, useH2c, attempt)
     } catch (err) {
       req.signal?.throwIfAborted()
-      // h2 upstream failed: fall back to HTTP/1.1 (surface the reason for diagnosis)
+      // Once a stream is opened the origin may have committed a mutation,
+      // even if it reset the stream without returning response headers.
+      if (attempt.started) throw err
+      // Protocol negotiation failed before sending a request: HTTP/1 is safe.
       if (t) deps.note?.(t.id, `h2 upstream failed: ${(err as Error).message}`)
     }
   }
@@ -495,28 +550,36 @@ async function openViaHttp1(deps: UpstreamDeps, req: UpstreamRequest, t: Transac
 
   let requestOpts: https.RequestOptions
   let pool: ConnectionPool | undefined
+  let tunnel: net.Socket | undefined
+  let tunnelAgent: http.Agent | undefined
+  let requestFn = req.scheme === 'https' ? https.request : http.request
 
   if (ep) {
     // Chained proxy. TLS targets: CONNECT then TLS-wrap. Plain http via HTTP
     // proxy: absolute-form request line (Proxy-Authorization header). Plain
     // http via SOCKS5: tunneled origin-form.
     if (req.scheme === 'https' || ep.protocol === 'socks5') {
-      const tunnel = await connectViaExternalProxy(ep, req.host, req.port)
+      tunnel = await connectViaExternalProxy(ep, req.host, req.port)
       tracker.mark('Proxy Tunnel')
-      const createConnection = (): net.Socket =>
+      const socket = tunnel
+      const identity = req.scheme === 'https' ? mtlsConnectOptions(deps, req.host, req.port) : null
+      // agent:false creates a default Agent, which ignores a request-level
+      // createConnection. Bind a one-shot Agent to this exact tunnel instead.
+      tunnelAgent = req.scheme === 'https' ? new https.Agent({ keepAlive: false }) : new http.Agent({ keepAlive: false })
+      tunnelAgent.createConnection = (): net.Socket =>
         req.scheme === 'https'
-          ? rejectDistrustedServer(tls.connect({ socket: tunnel, servername: net.isIP(req.host) ? undefined : req.host, rejectUnauthorized: false }),req.host,req.port)
-          : tunnel
+          ? rejectDistrustedServer(tls.connect({ socket, servername: net.isIP(req.host) ? undefined : req.host, rejectUnauthorized: false, ...identity }),req.host,req.port)
+          : socket
       requestOpts = {
-        host: ep.host,
-        port: ep.port,
+        host: req.host,
+        port: req.port,
         path: req.path,
         method: req.method,
         headers,
-        agent: false,
-        createConnection
+        agent: tunnelAgent
       }
     } else {
+      requestFn = ep.protocol === 'https' ? https.request : http.request
       headers['Proxy-Authorization'] = proxyAuthHeader(ep).replace('Proxy-Authorization: ', '').replace('\r\n', '')
       requestOpts = {
         host: ep.host,
@@ -524,7 +587,9 @@ async function openViaHttp1(deps: UpstreamDeps, req: UpstreamRequest, t: Transac
         path: `http://${req.host}${isDefaultPort('http', req.port) ? '' : ':' + req.port}${req.path}`,
         method: req.method,
         headers,
-        agent: false
+        agent: false,
+        rejectUnauthorized: false,
+        servername: net.isIP(ep.host) ? undefined : ep.host
       }
     }
     deps.note?.(t?.id ?? '', `upstream via external proxy ${ep.protocol} ${ep.host}:${ep.port}`)
@@ -547,9 +612,9 @@ async function openViaHttp1(deps: UpstreamDeps, req: UpstreamRequest, t: Transac
     }
   }
 
-  req.signal?.throwIfAborted()
+  try { req.signal?.throwIfAborted() }
+  catch (error) { tunnel?.destroy(); tunnelAgent?.destroy(); throw error }
   requestOpts.signal = req.signal
-  const requestFn = req.scheme === 'https' ? https.request : http.request
   return await new Promise<UpstreamStream>((resolve, reject) => {
     let settled = false
     const settleOnce = (ok: boolean, value?: UpstreamStream, err?: Error): void => {
@@ -559,7 +624,8 @@ async function openViaHttp1(deps: UpstreamDeps, req: UpstreamRequest, t: Transac
       else reject(err ?? new Error('upstream failed'))
     }
 
-    const release = pool?.hold() ?? (() => undefined)
+    const releasePool = pool?.hold()
+    const release = (): void => { releasePool?.(); tunnelAgent?.destroy(); tunnel?.destroy() }
     let upstreamReq: http.ClientRequest
     try { upstreamReq = requestFn(requestOpts, (upstreamRes: http.IncomingMessage) => {
       tracker.mark('Time To First Byte')
@@ -582,7 +648,11 @@ async function openViaHttp1(deps: UpstreamDeps, req: UpstreamRequest, t: Transac
     }) } catch (error) { release(); reject(error); return }
     upstreamReq.once('close', release)
     upstreamReq.on('socket', (socket) => {
-      if (req.scheme === 'https') rejectDistrustedServer(socket as tls.TLSSocket,req.host,req.port)
+      // A completed proxy handshake deliberately pauses its tunnel. The
+      // HTTP parser is now attached and can safely consume pending bytes.
+      if (tunnel) socket.resume()
+      if (ep?.protocol === 'https' && req.scheme === 'http') rejectDistrustedServer(socket as tls.TLSSocket,ep.host,ep.port)
+      else if (req.scheme === 'https') rejectDistrustedServer(socket as tls.TLSSocket,req.host,req.port)
       upstreamReq.setTimeout(120_000, () => upstreamReq.destroy(new Error('upstream timeout')))
       const connected = (): void => {
         try {
@@ -646,7 +716,7 @@ function waitForH2Settings(session: http2.ClientHttp2Session, signal?: AbortSign
 
 }
 
-async function openViaH2(deps: UpstreamDeps, req: UpstreamRequest, t: Transaction | null, h2c: boolean): Promise<UpstreamStream> {
+async function openViaH2(deps: UpstreamDeps, req: UpstreamRequest, t: Transaction | null, h2c: boolean, attempt: { started: boolean }): Promise<UpstreamStream> {
   const tracker = new TimingTracker()
   const authority = `${req.scheme}://${req.host}:${req.port}`
   const ep = await resolveExternalProxyFor(deps, req.host, req.port, `${req.scheme}://${req.host}:${req.port}${req.path}`)
@@ -750,6 +820,7 @@ async function openViaH2(deps: UpstreamDeps, req: UpstreamRequest, t: Transactio
       trailersResolve = r
     })
 
+    attempt.started = true
     const upstream = session.request(headers as never)
     upstream.setTimeout(120_000, () => upstream.close(http2.constants.NGHTTP2_CANCEL))
     const cancel = (): void => {
