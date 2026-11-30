@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import * as http2 from 'node:http2'
 import * as http from 'node:http'
+import { gzipSync } from 'node:zlib'
 import type { AddressInfo } from 'node:net'
 import { createH2ServerForConnection } from '../../src/engine/http2'
 import { CaptureStore } from '../../src/engine/capture'
@@ -130,6 +131,56 @@ describe('HTTP/2 upstream ownership and gRPC termination', () => {
     expect(trailers['grpc-message']).toBe('fixture-denied')
     expect(trailers['x-metadata']).toBe('one, two')
     expect(f.originSessions.size).toBe(1)
+  })
+
+  it.each([false, true])('forwards oversized gRPC messages intact while skipping only their inspection (gzip=%s)', async compressed => {
+    const large = Buffer.alloc(16 * 1024 * 1024 + 1, 65)
+    const payload = compressed ? gzipSync(large) : large
+    const header = Buffer.alloc(5)
+    header[0] = compressed ? 1 : 0
+    header.writeUInt32BE(payload.length, 1)
+    const next = Buffer.from([0, 0, 0, 0, 2, 79, 75])
+    const wire = Buffer.concat([header, payload, next])
+    const f = await fixture(stream => {
+      stream.respond({ ':status': 200, 'content-type': 'application/grpc' })
+      stream.end(wire)
+    })
+    const req = f.request('/large-grpc', true)
+    const chunks: Buffer[] = []
+    const complete = new Promise<void>((resolve, reject) => {
+      req.on('data', chunk => chunks.push(chunk))
+      req.once('end', resolve)
+      req.once('error', reject)
+    })
+    req.end(Buffer.from([0, 0, 0, 0, 1, 65]))
+    await complete
+    expect(Buffer.concat(chunks).equals(wire)).toBe(true)
+    const captured = f.capture.list()[0]
+    expect(captured.state).toBe('complete')
+    expect(captured.grpcMessages?.filter(message => message.direction === 'receive').map(message => message.data)).toEqual([Buffer.from('OK').toString('base64')])
+    expect(captured.notes).toContain(compressed ? 'gRPC decoded message exceeds 16 MiB inspection limit' : 'gRPC message exceeds 16 MiB inspection limit')
+  })
+
+  it('forwards an oversized gRPC upload intact and resumes send-message inspection after it', async () => {
+    const large = Buffer.alloc(16 * 1024 * 1024 + 1, 66)
+    const header = Buffer.alloc(5)
+    header.writeUInt32BE(large.length, 1)
+    const wire = Buffer.concat([header, large, Buffer.from([0, 0, 0, 0, 2, 79, 75])])
+    const uploaded: Buffer[] = []
+    const f = await fixture(stream => {
+      stream.on('data', chunk => uploaded.push(chunk))
+      stream.once('end', () => { stream.respond({ ':status': 200, 'content-type': 'application/grpc' }); stream.end() })
+    })
+    const req = f.request('/large-grpc-upload', true)
+    req.resume()
+    const complete = new Promise<void>((resolve, reject) => { req.once('end', resolve); req.once('error', reject) })
+    req.end(wire)
+    await complete
+    expect(Buffer.concat(uploaded).equals(wire)).toBe(true)
+    const captured = f.capture.list()[0]
+    expect(captured.state).toBe('complete')
+    expect(captured.grpcMessages?.filter(message => message.direction === 'send').map(message => message.data)).toEqual([Buffer.from('OK').toString('base64')])
+    expect(captured.notes).toContain('gRPC message exceeds 16 MiB inspection limit')
   })
 
   it('reuses successful upstream sessions and releases them on shutdown', async () => {

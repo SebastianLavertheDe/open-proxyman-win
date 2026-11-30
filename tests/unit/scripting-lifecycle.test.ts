@@ -25,6 +25,7 @@ afterEach(async () => { await runner?.dispose(); runner = undefined; fake.scopes
 describe('WebSocket script scope ownership', () => {
   it('releases scopes closed before the creation reply or the first message', async () => {
     runner = new ScriptRunner()
+    runner.setScripts([{ id: 'ws', name: 'WebSocket hook', enabled: true, code: 'function onWebSocketMessage(message) { return message }' }])
     for (let i = 0; i < 100; i++) {
       const scope = runner.createWsScope('ws://fixture.invalid/' + i)!
       scope.dispose()
@@ -34,6 +35,7 @@ describe('WebSocket script scope ownership', () => {
   })
   it('closed scopes fail open without issuing another worker call', async () => {
     runner = new ScriptRunner()
+    runner.setScripts([{ id: 'ws', name: 'WebSocket hook', enabled: true, code: 'function onWebSocketMessage(message) { return message }' }])
     const scope = runner.createWsScope('ws://fixture.invalid/')!
     await vi.waitFor(() => expect(fake.scopes.size).toBe(1))
     scope.dispose()

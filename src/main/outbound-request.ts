@@ -17,25 +17,41 @@ export async function outboundRequest(url: string, proxy?: AppSettings['outbound
   }, selected => new Promise((resolve, reject) => {
     const request = net.request({ url, session: selected, redirect: 'follow', method: options?.method ?? 'GET', headers: options?.headers })
     let authenticated = false
-    const timer = setTimeout(() => { reject(new Error('Request timeout')); request.abort() }, 30000)
+    let settled = false
+    const chunks: Buffer[] = []
+    const timer = setTimeout(() => fail(new Error('Request timeout'), true), 30000)
+    const fail = (error: Error, abort = false): void => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      chunks.length = 0
+      reject(error)
+      if (abort) request.abort()
+    }
     request.on('login', (info, callback) => {
       if (info.isProxy && proxy?.enabled && proxy.authentication && !authenticated) {
         authenticated = true
         callback(proxy.username, proxy.password)
       } else callback()
     })
-    request.on('error', (err) => { clearTimeout(timer); reject(err) })
+    request.on('error', (err) => fail(err))
     request.on('response', (response) => {
-      const chunks: Buffer[] = []
       let size = 0
       response.on('data', (chunk: Buffer) => {
+        if (settled) return
         size += chunk.length
-        if (size > 8 * 1024 * 1024) { clearTimeout(timer); reject(new Error('Response too large')); request.abort(); return }
+        if (size > 8 * 1024 * 1024) { fail(new Error('Response too large'), true); return }
         chunks.push(chunk)
       })
-      response.on('error', (err) => { clearTimeout(timer); reject(err) })
-      response.on('end', () => { clearTimeout(timer); resolve({ status: response.statusCode, body: Buffer.concat(chunks).toString('utf8') }) })
+      response.on('error', (err) => fail(err))
+      response.on('end', () => {
+        if (settled) return
+        settled = true
+        clearTimeout(timer)
+        resolve({ status: response.statusCode, body: Buffer.concat(chunks).toString('utf8') })
+        chunks.length = 0
+      })
     })
-    request.end(options?.body)
+    try { request.end(options?.body) } catch (error) { fail(error as Error, true) }
   }))
 }

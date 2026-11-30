@@ -24,14 +24,28 @@ let active: Job | null = null
 let timer: NodeJS.Timeout | undefined
 const queue: Job[] = []
 let stopped = false
+let terminating = false
+
+function retire(current: Worker): void {
+  terminating = true
+  const resume = (): void => { terminating = false; pump() }
+  void current.terminate().then(resume, resume)
+}
 
 function pump(): void {
-  if (active || !queue.length) return
+  if (stopped || terminating || active || !queue.length) return
   if (!worker) {
     const sibling = path.join(__dirname, 'background-worker.js')
-    const current = new Worker(fs.existsSync(sibling) ? sibling : path.join(__dirname, '../background-worker.js'), {
-      resourceLimits: { maxOldGenerationSizeMb: 512 }
-    })
+    let current: Worker
+    try {
+      current = new Worker(fs.existsSync(sibling) ? sibling : path.join(__dirname, '../background-worker.js'), {
+        resourceLimits: { maxOldGenerationSizeMb: 512 }
+      })
+    } catch (error) {
+      queue.shift()!.reject(error as Error)
+      pump()
+      return
+    }
     worker = current
     current.unref()
     const fail = (error: Error): void => {
@@ -41,8 +55,7 @@ function pump(): void {
       const job = active
       active = null
       job?.reject(error)
-      void current.terminate()
-      pump()
+      retire(current)
     }
     current.on('error', fail)
     current.on('exit', (code) => fail(new Error(`Background worker exited (${code})`)))
@@ -66,7 +79,7 @@ function pump(): void {
     const job = active
     active = null
     job?.reject(new Error('Background task exceeded 10 seconds'))
-    void current.terminate().then(pump)
+    retire(current)
   }, 10_000)
   try {
     current.postMessage({ op: active.op, input: active.input })

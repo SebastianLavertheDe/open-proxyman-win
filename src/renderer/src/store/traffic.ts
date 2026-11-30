@@ -295,6 +295,7 @@ export class TrafficStore {
     // imported session/HAR detail bodies are renderer-local caches — clear them too
     this.localDetails.clear()
     this.state.detail = null
+    this.state.filterSearchError = null
     this.specialResults.clear()
     this.activeSpecialClauses = []
     this.emit()

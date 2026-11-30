@@ -15,7 +15,8 @@ import * as http2 from 'node:http2'
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
-import * as zlib from 'node:zlib'
+import { GrpcFrameParser } from './grpc-frame-parser'
+export { GrpcFrameParser } from './grpc-frame-parser'
 import { PassThrough } from 'node:stream'
 import type { Http2Server, IncomingHttpHeaders, ServerHttp2Stream } from 'node:http2'
 import type { OutgoingHttpHeaders } from 'node:http'
@@ -770,7 +771,7 @@ async function handleGrpcBidirectional(
   const reqParser = new GrpcFrameParser((payload, compressed) => {
     const msg: GrpcMessageInfo = { direction: 'send', compressed, length: payload.length, data: payload.toString('base64') }
     env.capture.appendGrpcMessage(t.id, msg)
-  })
+  }, reason => env.capture.appendNote(t.id, reason))
   let reqSeen = 0
   stream.on('data', (chunk: Buffer) => {
     reqSeen += chunk.length
@@ -821,7 +822,7 @@ async function streamGrpc(
   const reqParser = new GrpcFrameParser((payload, compressed) => {
     const msg: GrpcMessageInfo = { direction: 'send', compressed, length: payload.length, data: payload.toString('base64') }
     env.capture.appendGrpcMessage(t.id, msg)
-  })
+  }, reason => env.capture.appendNote(t.id, reason))
   const reqBody = upstreamReq.body
   if (Buffer.isBuffer(reqBody)) {
     reqParser.push(reqBody)
@@ -869,7 +870,7 @@ async function streamGrpc(
   const respParser = new GrpcFrameParser((payload, compressed) => {
     const msg: GrpcMessageInfo = { direction: 'receive', compressed, length: payload.length, data: payload.toString('base64') }
     env.capture.appendGrpcMessage(t.id, msg)
-  })
+  }, reason => env.capture.appendNote(t.id, reason))
 
   let bytesOnWire = 0
   let ended = false
@@ -1089,39 +1090,6 @@ async function bufferedResponse(
     setTimeout(() => closeStream(stream, http2.constants.NGHTTP2_INTERNAL_ERROR), latency.disconnectAfterMs)
   }
   writeHeaders()
-}
-
-/* ------------------------------------------------------------------ */
-/* gRPC frame parsing                                                  */
-/* ------------------------------------------------------------------ */
-
-/** Incremental length-prefixed gRPC message parser (1B compressed + 4B len). */
-export class GrpcFrameParser {
-  private buf = Buffer.alloc(0)
-
-  constructor(private onMessage: (payload: Buffer, compressed: boolean) => void) {}
-
-  push(data: Buffer): void {
-    this.buf = Buffer.concat([this.buf, data])
-    for (;;) {
-      if (this.buf.length < 5) break
-      const compressed = this.buf[0] !== 0
-      const len = this.buf.readUInt32BE(1)
-      if (this.buf.length < 5 + len) break
-      const payload = Buffer.from(this.buf.subarray(5, 5 + len))
-      this.buf = this.buf.subarray(5 + len)
-      this.onMessage(compressed ? tryGunzip(payload) : payload, compressed)
-    }
-    if (this.buf.length > 16 * 1024 * 1024) this.buf = Buffer.alloc(0)
-  }
-}
-
-function tryGunzip(payload: Buffer): Buffer {
-  try {
-    return zlib.gunzipSync(payload)
-  } catch {
-    return payload
-  }
 }
 
 /* ------------------------------------------------------------------ */

@@ -1,7 +1,7 @@
 {
   "name": "open-proxyman-win",
   "productName": "OpenProxyman",
-  "version": "0.1.0",
+  "version": "0.0.1",
   "description": "Open-source Proxyman-style HTTP/HTTPS debugging proxy for Windows",
   "main": "./out/main/index.js",
   "author": "open-proxyman-win contributors",

@@ -46,7 +46,7 @@ export class EngineHost {
    */
   spawn(init: EngineInit): Promise<void> {
     if (this.ready) return this.ready
-    this.ready = new Promise<void>((resolve, reject) => {
+    const ready = new Promise<void>((resolve, reject) => {
       // engine is built as a sibling entry (out/main/engine.js). When this
       // module is code-split into a chunk (e.g. shared with the startup
       // probe entry), __dirname points at chunks/ instead — fall back to the
@@ -57,7 +57,9 @@ export class EngineHost {
         serviceName: 'OpenProxyman Engine',
         stdio: 'inherit'
       })
+      const child = this.child
       const waitForReady = (message: unknown): void => {
+        if (this.child !== child) return
         const msg = message as { type: string; caPem?: string }
         if (msg?.type === 'ready') {
           this.caPem = msg.caPem ?? ''
@@ -66,8 +68,11 @@ export class EngineHost {
         }
       }
       this.child.on('message', waitForReady)
-      this.child.on('message', (message: unknown) => this.handleEngineMessage(message))
+      this.child.on('message', (message: unknown) => {
+        if (this.child === child) this.handleEngineMessage(message)
+      })
       this.child.on('exit', (code: number) => {
+        if (this.child !== child) return
         this.child = null
         this.lastStatus = null
         this.ready = null
@@ -83,9 +88,17 @@ export class EngineHost {
         }
         reject(new Error(`engine exited with code ${code}`))
       })
-      this.child.postMessage({ type: 'init', ...init })
+      try {
+        this.child.postMessage({ type: 'init', ...init })
+      } catch (error) {
+        this.child = null
+        child.kill()
+        reject(error)
+      }
     })
-    return this.ready
+    this.ready = ready
+    void ready.catch(() => { if (this.ready === ready) this.ready = null })
+    return ready
   }
 
   /** Observe engine process exit (lifecycle wiring). Returns an unsubscriber. */
@@ -209,7 +222,13 @@ export class EngineHost {
         resolve: (value) => { clearTimeout(timer); resolve(value as T) },
         reject: (error) => { clearTimeout(timer); reject(error) }, command
       })
-      this.send({ ...message, requestId: id })
+      try {
+        this.send({ ...message, requestId: id })
+      } catch (error) {
+        this.pending.delete(id)
+        clearTimeout(timer)
+        reject(error)
+      }
     })
   }
 

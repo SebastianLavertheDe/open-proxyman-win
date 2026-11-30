@@ -77,6 +77,7 @@ const ZERO_COUNTS: HookCounts = { total: 0, request: false, response: false, ws:
 interface Pending {
   op: string
   payload: unknown
+  inventoryRevision?: number
   /** resolve the awaiting caller exactly once (timeout, exit, response) */
   settle: (value: unknown) => void
 }
@@ -150,6 +151,7 @@ export class ScriptRunner {
   /** host-side mirrors of the worker state (re-applied after a respawn) */
   private modulesDir: string | null = null
   private lastEntries: ScriptEntry[] = []
+  private inventoryRevision = 0
   private lastEnvironments: ScriptEnvironment[] = []
   private lastActiveEnvironmentId?: string
   private executionMode: 'first' | 'all' = 'first'
@@ -164,6 +166,8 @@ export class ScriptRunner {
   private wsScopePending = new Map<number, Promise<{ scopeId?: string | null } | null>>()
   /** set by dispose(): suppresses the warm respawn until the next real use */
   private disposed = false
+  /** Startup owns its bounded retry rather than the background respawn path. */
+  private warmupTask: Promise<void> | null = null
 
   constructor(modulesDir?: string) {
     if (modulesDir) this.modulesDir = modulesDir
@@ -180,7 +184,7 @@ export class ScriptRunner {
     if (this.conn) void this.call('init', { modulesDir: dir })
   }
 
-  async resetSharedState(): Promise<void> { await this.call('resetSharedState', {}) }
+  async resetSharedState(): Promise<void> { if (this.conn || this.hasConfiguredScripts()) await this.call('resetSharedState', {}) }
   setExecutionMode(mode: 'first' | 'all'): void {
     this.executionMode = mode === 'all' ? 'all' : 'first'
     if (this.conn) void this.call('setExecutionMode', { mode: this.executionMode })
@@ -194,15 +198,27 @@ export class ScriptRunner {
     // snapshot first: a lazy spawn triggered below must resync the new state
     this.lastEnvironments = Array.isArray(environments) ? environments : []
     this.lastActiveEnvironmentId = activeEnvironmentId
-    void this.call('setEnvironments', { environments: this.lastEnvironments, activeEnvironmentId })
+    if (this.conn) void this.call('setEnvironments', { environments: this.lastEnvironments, activeEnvironmentId })
   }
 
   /** Compile and cache scripts in the worker; failures arrive asynchronously
    * and are cached for getCompileErrors()/flushCompileErrors(). */
   setScripts(entries: ScriptEntry[]): void {
     this.lastEntries = Array.isArray(entries) ? entries : []
-    void this.call('setScripts', { entries: this.lastEntries })
+    this.inventoryRevision++
+    const total = this.lastEntries.filter(entry => entry.enabled).length
+    // Until compilation is acknowledged, preserve every possible hook path.
+    // Otherwise a first request/WS upgrade can skip newly installed scripts.
+    this.counts = total ? { total, request: true, response: true, ws: true } : ZERO_COUNTS
+    if (!this.hasConfiguredScripts()) {
+      this.compileErrors = []
+    }
+    // Empty inventories are common: a plain proxy must not require a worker.
+    // Existing workers still receive empty inventories to clear old scripts.
+    if (this.conn || this.hasConfiguredScripts()) void this.call('setScripts', { entries: this.lastEntries })
   }
+
+  private hasConfiguredScripts(): boolean { return this.lastEntries.some(entry => entry.enabled) }
 
   getCompileErrors(): string[] {
     return [...this.compileErrors]
@@ -215,7 +231,7 @@ export class ScriptRunner {
 
   set toolEnabled(value: boolean | undefined) {
     this._toolEnabled = value
-    void this.call('setToolEnabled', { value })
+    if (this.conn) void this.call('setToolEnabled', { value })
   }
 
   hasScripts(): boolean {
@@ -239,11 +255,13 @@ export class ScriptRunner {
 
   /** Run every applicable script's onConnect; applies request retargeting. */
   async runOnConnect(input: ScriptConnectInput): Promise<ScriptConnectOutput> {
+    if (!this.hasConfiguredScripts()) return { ran: false, host: input.host, port: input.port, scheme: input.scheme, logs: [], errors: [] }
     return (await this.call('runOnConnect', { input: normalizeHookInput(input) })) as ScriptConnectOutput
   }
 
   /** Run every applicable script's onBeforeRequest against the request. */
   async runBeforeRequest(input: ScriptRunInput): Promise<ScriptRunOutput> {
+    if (!this.hasConfiguredScripts()) return { ran: false, headers: input.headers, body: input.body, logs: [], errors: [] }
     return (await this.call('runBeforeRequest', { input: normalizeHookInput(input) })) as ScriptRunOutput
   }
 
@@ -256,11 +274,13 @@ export class ScriptRunner {
 
   /** Run every applicable script's onBeforeResponse against the response. */
   async runBeforeResponse(input: ScriptResponseRunInput): Promise<ScriptResponseRunOutput> {
+    if (!this.hasConfiguredScripts()) return { ran: false, status: input.status, statusMessage: input.statusMessage, headers: input.headers, body: input.body, logs: [], errors: [] }
     return (await this.call('runBeforeResponse', { input: normalizeHookInput(input) })) as ScriptResponseRunOutput
   }
 
   /** Run applicable scripts' onWebSocketMessage against one complete message. */
   async runOnWebSocketMessage(input: ScriptWsMessageInput): Promise<ScriptWsMessageOutput> {
+    if (!this.hasConfiguredScripts()) return { ran: false, dropped: false, payload: input.payload, logs: [], errors: [] }
     return (await this.call('runOnWebSocketMessage', { input: normalizeHookInput(input) })) as ScriptWsMessageOutput
   }
 
@@ -271,6 +291,7 @@ export class ScriptRunner {
    * the worker's scope decision (no match → byte-identical pass-through).
    */
   createWsScope(url: string, metadata?: import('./scripting').ScriptWsMetadata): (((input: ScriptWsMessageInput) => Promise<ScriptWsMessageOutput>) & { dispose(): void }) | null {
+    if (!this.hasConfiguredScripts()) return null
     const seq = ++this.wsScopeSeq
     const conn = this.ensure()
     const decision = this.track(conn, ++this.seq, 'createWsScope', { url, metadata }) as Promise<{ scopeId?: string | null } | null>
@@ -353,9 +374,26 @@ export class ScriptRunner {
    * this so the first request after the listener is up always sees the
    * compiled script inventory.
    */
-  async warmup(): Promise<void> {
-    const conn = this.ensure()
-    await Promise.all(conn.boot)
+  warmup(): Promise<void> {
+    if (this.warmupTask) return this.warmupTask
+    if (!this.hasConfiguredScripts()) return Promise.resolve()
+    const task = this.bootForTraffic()
+    this.warmupTask = task
+    const clear = (): void => { if (this.warmupTask === task) this.warmupTask = null }
+    void task.then(clear, clear)
+    return task
+  }
+
+  private async bootForTraffic(): Promise<void> {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const conn = this.ensure()
+      await Promise.all(conn.boot)
+      // Fail-open boot RPCs do not prove readiness: wait for one replacement.
+      // dispose() settles those RPCs too, and must never restart startup.
+      if (this.disposed || !this.hasConfiguredScripts() || (this.conn === conn && !conn.killed)) return
+    }
+    await this.dispose()
+    throw new Error('Scripting worker failed to initialize after 2 attempts')
   }
 
   /** Issue one RPC on the current (or freshly spawned) worker. Never rejects:
@@ -378,6 +416,7 @@ export class ScriptRunner {
       conn.pendings.set(id, {
         op,
         payload,
+        inventoryRevision: op === 'setScripts' ? this.inventoryRevision : undefined,
         settle: (value: unknown) => {
           clearTimeout(timer)
           resolve(value)
@@ -419,7 +458,7 @@ export class ScriptRunner {
     const pending = conn.pendings.get(res?.id)
     if (!pending) return
     conn.pendings.delete(res.id)
-    if (res.ok && pending.op === 'setScripts') {
+    if (res.ok && pending.op === 'setScripts' && pending.inventoryRevision === this.inventoryRevision) {
       // refresh the host-side hook inventory + compile-error cache (mirrors
       // ScriptRunnerCore state; also refreshed by every respawn resync)
       const r = (res.result ?? null) as { compileErrors?: string[]; counts?: HookCounts } | null
@@ -443,7 +482,7 @@ export class ScriptRunner {
       /* ignore */
     }
     // warm respawn so the next request hits a ready worker (skipped post-dispose)
-    if (!this.disposed) void this.ensure()
+    if (!this.disposed && !this.warmupTask && this.hasConfiguredScripts()) void this.ensure()
   }
 
   /** Terminate a wedged/disposed worker, fail everything pending open, and
@@ -463,7 +502,7 @@ export class ScriptRunner {
     }
     void conn.worker.terminate().catch(() => undefined)
     // warm respawn so the next request hits a ready worker (skipped post-dispose)
-    if (!this.disposed) void this.ensure()
+    if (!this.disposed && !this.warmupTask && this.hasConfiguredScripts()) void this.ensure()
   }
 
   /**
