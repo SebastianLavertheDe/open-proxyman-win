@@ -235,7 +235,8 @@ check('createAt/proxyCreatedAt = startedAt/1000 (seconds)', Math.abs(hf?.createA
 check('endAt = completedAt/1000', Math.abs(hf?.endAt - 1700000000.567) < 0.0011)
 check('style {comment,color,textStyle:0} round-trip', hf?.style?.comment === 'demo flow' && hf?.style?.color === 3 && hf?.style?.textStyle === 0)
 check('flags isIntercepted/isFromFile/isRelayed/isUnderNetworkCondition', hf?.isIntercepted === true && hf?.isFromFile === false && hf?.isRelayed === false && hf?.isUnderNetworkCondition === false)
-check('timezone is GMT/UTC style with zeros stripped (getTimeZone quirk)', /^(GMT|UTC)[+-]\d+$/.test(hf?.timezone ?? ''), hf?.timezone)
+// UTC's +0000 offset becomes just "+" after Proxyman strips every zero.
+check('timezone is GMT/UTC style with zeros stripped (getTimeZone quirk)', /^(GMT|UTC)[+-][1-9]*$/.test(hf?.timezone ?? ''), hf?.timezone)
 
 /* ---------------- client + shared icon storage ---------------- */
 const cf = hf?.client
