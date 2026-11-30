@@ -1,5 +1,5 @@
 // Exercises the actual context-isolated app with a disposable profile.
-const { app, BrowserWindow, dialog } = require('electron')
+const { app, BrowserWindow, dialog, ipcMain } = require('electron')
 const fs = require('node:fs')
 const path = require('node:path')
 const http = require('node:http')
@@ -16,6 +16,18 @@ fs.writeFileSync(path.join(directory, 'storage/state.json'), JSON.stringify({ se
 } }))
 dialog.showMessageBox = async () => ({ response: 1, checkboxChecked: false })
 app.on('browser-window-created', (_, win) => win.on('show', () => win.hide()))
+// Drawing the shell does not mean this window's async listener startup has
+// finished. Observe the real handler so closing a freshly opened view cannot
+// leave its startup request racing the fixture's final app.quit().
+const windowStarts = new Map()
+const registerHandler = ipcMain.handle.bind(ipcMain)
+ipcMain.handle = (channel, listener) => registerHandler(channel, channel === 'engine:start'
+  ? async (event, ...args) => {
+      const result = await listener(event, ...args)
+      windowStarts.set(event.sender.id, result)
+      return result
+    }
+  : listener)
 require(path.join(root, 'out/main/index.js'))
 
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms))
@@ -28,6 +40,14 @@ async function until(win, code) {
   }
   throw new Error('Timed out: ' + code)
 }
+async function waitForWindowStart(win) {
+  const deadline = Date.now() + 10_000
+  while (!windowStarts.has(win.webContents.id)) {
+    if (Date.now() >= deadline) throw new Error('Timed out waiting for window engine startup')
+    await delay(25)
+  }
+  assert.equal(windowStarts.get(win.webContents.id)?.ok, true, 'window listener startup succeeds')
+}
 async function extraWindow() {
   const win = new BrowserWindow({ show: false, webPreferences: {
     preload: path.join(root, 'out/preload/index.js'), contextIsolation: true,
@@ -35,6 +55,7 @@ async function extraWindow() {
   } })
   await win.loadFile(path.join(root, 'out/renderer/index.html'))
   await until(win, '!!document.querySelector(".systembar")')
+  await waitForWindowStart(win)
   // Clear this view only: the other window still owns the captured row.
   win.webContents.send('engine:reset')
   await until(win, 'document.querySelectorAll(".tt-row").length === 0')
@@ -64,7 +85,7 @@ app.whenReady().then(async () => {
   while (!(win = BrowserWindow.getAllWindows()[0])) await delay(20)
   win.webContents.setBackgroundThrottling(false)
   await until(win, '!!document.querySelector(".systembar")')
-  await delay(300)
+  await waitForWindowStart(win)
   const headings = await evaluate(win, '[...document.querySelectorAll(".tt-hcell")].map(x => x.textContent.trim())')
   assert.deepEqual(headings, ['ID', 'URL'], 'modern ID columns must not restore the hidden status icon')
 
